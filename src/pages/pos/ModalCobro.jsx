@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { X, FileText, Building2, Check } from 'lucide-react'
 import { useStore, useCajaStore } from '../../store/useStore'
 import { clp, calcIVA, calcNeto, desgloseVuelto, labelDenom, totalItem } from '../../utils/formato'
 import api from '../../api/axios'
+import { getConfiguracion } from '../../api/config'
 
 const BILLETES_RAPIDOS = [50000, 20000, 10000, 5000, 2000, 1000, 500]
 
@@ -20,6 +21,23 @@ export default function ModalCobro({ carro, subtotal, onClose, onConfirm }) {
   const [paso, setPaso]                   = useState('cobro')
   const [loading, setLoading]             = useState(false)
   const [ventaData, setVentaData]         = useState(null)
+  const [config, setConfig]               = useState(null)
+
+  // Datos reales del negocio (Configuración) para el comprobante
+  useEffect(() => {
+    getConfiguracion()
+      .then(res => setConfig(res.data.configuracion || null))
+      .catch(() => setConfig(null))
+  }, [])
+
+  const datosNegocio = {
+    nombre:    config?.nombre_negocio || negocio?.nombre || '',
+    rut:       config?.rut            || negocio?.rut    || '',
+    giro:      config?.giro           || negocio?.giro   || '',
+    direccion: config?.direccion      || negocio?.direccion || '',
+    telefono:  config?.telefono       || negocio?.telefono  || '',
+    mensaje:   config?.mensaje_boleta || 'Gracias por su compra',
+  }
 
   const iva      = calcIVA(subtotal)
   const neto     = calcNeto(subtotal)
@@ -87,7 +105,7 @@ export default function ModalCobro({ carro, subtotal, onClose, onConfirm }) {
         <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
           <div className="px-6 pt-6 pb-4 border-b border-gray-100 flex justify-between items-center">
             <h2 className="font-semibold text-gray-900">
-              {tipoDoc === 'factura' ? 'Factura electrónica' : 'Boleta electrónica'}
+              Comprobante de venta
             </h2>
             <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400"><X size={18}/></button>
           </div>
@@ -95,14 +113,15 @@ export default function ModalCobro({ carro, subtotal, onClose, onConfirm }) {
           <div className="p-6 max-h-[60vh] overflow-y-auto">
             <div className="border border-gray-200 rounded-xl p-5 font-mono text-xs">
               <div className="text-center mb-4 border-b border-dashed border-gray-200 pb-4">
-                <p className="font-bold text-base font-sans">{negocio.nombre}</p>
-                <p className="text-gray-500 font-sans">RUT: {negocio.rut}</p>
-                <p className="font-bold text-lg mt-2 font-sans">
-                  {tipoDoc === 'factura' ? 'FACTURA ELECTRONICA' : 'BOLETA ELECTRONICA'}
-                </p>
+                <p className="font-bold text-base font-sans">{datosNegocio.nombre}</p>
+                {datosNegocio.rut       && <p className="text-gray-500 font-sans">RUT: {datosNegocio.rut}</p>}
+                {datosNegocio.giro      && <p className="text-gray-500 font-sans">{datosNegocio.giro}</p>}
+                {datosNegocio.direccion && <p className="text-gray-500 font-sans">{datosNegocio.direccion}</p>}
+                {datosNegocio.telefono  && <p className="text-gray-500 font-sans">Tel: {datosNegocio.telefono}</p>}
+                <p className="font-bold text-lg mt-2 font-sans">COMPROBANTE DE VENTA</p>
                 <p className="text-gray-400">N° {String(folio).padStart(6,'0')}</p>
-                <div className="inline-flex items-center gap-1 mt-1 bg-blue-50 text-blue-700 px-2 py-0.5 rounded text-xs font-sans">
-                  <Check size={10} /> SII Chile
+                <div className="inline-block mt-1 bg-amber-50 text-amber-700 px-2 py-0.5 rounded text-xs font-sans">
+                  Documento no válido como boleta o factura ante el SII
                 </div>
               </div>
 
@@ -135,16 +154,16 @@ export default function ModalCobro({ carro, subtotal, onClose, onConfirm }) {
               </table>
 
               <div className="border-t border-dashed border-gray-200 pt-2 space-y-0.5 text-right">
-                <p><span className="text-gray-400">Neto:</span> {clp(neto)}</p>
-                <p><span className="text-gray-400">IVA 19%:</span> {clp(iva)}</p>
-                <p className="font-bold text-base font-sans">Total: {clp(subtotal)}</p>
+                <p><span className="text-gray-400">Neto:</span> {clp(ventaData?.neto ?? neto)}</p>
+                <p><span className="text-gray-400">IVA 19%:</span> {clp(ventaData?.iva ?? iva)}</p>
+                <p className="font-bold text-base font-sans">Total: {clp(ventaData?.total ?? subtotal)}</p>
                 {recibido > 0 && <p className="text-gray-400">Recibido: {clp(recibido)}</p>}
                 {vuelto > 0  && <p className="text-green-600 font-sans font-medium">Vuelto: {clp(vuelto)}</p>}
               </div>
 
               <div className="text-center mt-4 text-gray-400 border-t border-dashed border-gray-200 pt-3 font-sans">
                 <p>{new Date().toLocaleString('es-CL')}</p>
-                <p className="mt-1">Timbre SII</p>
+                <p className="mt-1">{datosNegocio.mensaje}</p>
               </div>
             </div>
 
