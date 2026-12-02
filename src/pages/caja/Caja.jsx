@@ -16,15 +16,46 @@ export default function Caja() {
   const [observaciones, setObservaciones] = useState('')
   const [arqueo, setArqueo]         = useState(null)
   const [cargando, setCargando]     = useState(false)
+  const [resumen, setResumen]       = useState(null)   // datos del turno calculados en el servidor
+  const [turnoServidor, setTurnoServidor] = useState(null)
+
+  // Trae el turno abierto y su resumen desde el servidor.
+  // También sincroniza el estado local (por si se abrió o cerró la caja en otro equipo).
+  const cargarResumen = async () => {
+    try {
+      const res = await api.get('/turnos/activo')
+      const turno = res.data.turno
+      setTurnoServidor(turno)
+      setResumen(res.data.resumen)
+      const st = useStore.getState()
+      if (turno && (!st.cajaAbierta || st.cajaId !== turno.id)) {
+        abrirCaja(Number(turno.fondo_inicial) || 0, turno.id)
+      } else if (!turno && st.cajaAbierta) {
+        cerrarCaja()
+      }
+    } catch (err) {
+      console.error('Error cargando turno:', err)
+    }
+  }
+
+  useEffect(() => {
+    cargarResumen()
+    const intervalo = setInterval(cargarResumen, 30000)   // se actualiza cada 30 segundos
+    return () => clearInterval(intervalo)
+  }, [])
+
+  useEffect(() => { if (tab === 'cierre') cargarResumen() }, [tab])
 
   const fondoTotal = BILLETES.reduce((s, d) => s + d * (parseInt(fondoForm[d]) || 0), 0)
   const totalReal  = BILLETES.reduce((s, d) => s + d * (parseInt(conteoReal[d]) || 0), 0)
 
   const totalEntradas  = BILLETES.reduce((s, d) => s + d * (billetes[d]?.entrada || 0), 0)
   const totalSalidas   = BILLETES.reduce((s, d) => s + d * (billetes[d]?.salida  || 0), 0)
-  const efectivoEsperado = fondoInicial + totalEntradas - totalSalidas
-  const totalVentas    = ventas.reduce((s, v) => s + v.total, 0)
-  const discrepancias  = BILLETES.filter(d => (billetes[d]?.salida || 0) > (billetes[d]?.entrada || 0))
+  // Números oficiales: vienen del servidor (mismo cálculo que el cierre)
+  const fondoTurno       = resumen?.fondo_inicial ?? fondoInicial
+  const efectivoEsperado = resumen?.total_esperado ?? fondoTurno
+  const totalVentas      = resumen?.total_ventas ?? 0
+  const porMedio         = resumen?.por_medio || { efectivo: 0, tarjeta: 0, transferencia: 0 }
 
   const handleAbrirCaja = async () => {
     if (fondoTotal <= 0) return alert('Ingresa el fondo inicial')
@@ -36,6 +67,7 @@ export default function Caja() {
       })
       
       abrirCaja(fondoTotal, res.data.turno.id)
+      await cargarResumen()
     } catch (err) {
       alert(err.response?.data?.error || 'Error al abrir caja')
     }
@@ -48,12 +80,14 @@ export default function Caja() {
     setCargando(true)
     try {
       const res = await api.post('/turnos/cerrar', {
-        turno_id: cajaId,
+        turno_id: turnoServidor?.id || cajaId,
         total_real: totalReal,
         detalle_real: conteoReal,
         observaciones
       })
-      setArqueo(res.data)
+      setArqueo({ ...res.data, fondo_inicial: fondoTurno })
+      setResumen(null)
+      setTurnoServidor(null)
       resetCaja()
       cerrarCaja()
       setFondoForm({})
@@ -82,7 +116,7 @@ export default function Caja() {
             </h2>
           </div>
           <div className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-gray-600">Fondo inicial</span><span className="font-medium">{clp(fondoInicial)}</span></div>
+            <div className="flex justify-between"><span className="text-gray-600">Fondo inicial</span><span className="font-medium">{clp(arqueo.fondo_inicial)}</span></div>
             <div className="flex justify-between"><span className="text-gray-600">Total ventas</span><span className="font-medium text-green-600">{clp(arqueo.total_ventas)}</span></div>
             {arqueo.por_medio && <>
               <div className="flex justify-between pl-3 text-xs"><span className="text-gray-500">· Efectivo</span><span>{clp(arqueo.por_medio.efectivo)}</span></div>
@@ -147,23 +181,20 @@ export default function Caja() {
         </button>
       </div>
 
-      {discrepancias.length > 0 && (
-        <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl mb-5 text-red-700 text-sm">
-          <AlertTriangle size={18}/>
-          <span>Alerta: billetes de {discrepancias.map(d => labelDenom(d)).join(', ')} tienen más salidas que entradas.</span>
-        </div>
-      )}
-
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
         {[
-          { label:'Fondo inicial',    value: clp(fondoInicial),     color:'text-gray-600'  },
-          { label:'Ventas del día',   value: clp(totalVentas),      color:'text-green-600' },
-          { label:'Efectivo esperado',value: clp(efectivoEsperado), color:'text-green-700' },
-          { label:'Movimientos',      value: movimientos.length,    color:'text-blue-600'  },
+          { label:'Fondo inicial',      value: clp(fondoTurno),       color:'text-gray-600' },
+          { label:'Ventas del turno',   value: clp(totalVentas),      color:'text-green-600',
+            sub: `${resumen?.transacciones ?? 0} ventas` },
+          { label:'Efectivo esperado',  value: clp(efectivoEsperado), color:'text-green-700',
+            sub: `Fondo + ${clp(porMedio.efectivo)} en efectivo` },
+          { label:'Tarjeta / Transf.',  value: clp(porMedio.tarjeta + porMedio.transferencia), color:'text-blue-600',
+            sub: `${clp(porMedio.tarjeta)} tarjeta · ${clp(porMedio.transferencia)} transf.` },
         ].map(s => (
           <div key={s.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <p className="text-xs text-gray-400 mb-1">{s.label}</p>
             <p className={`text-xl font-bold ${s.color}`}>{s.value}</p>
+            {s.sub && <p className="text-xs text-gray-400 mt-0.5">{s.sub}</p>}
           </div>
         ))}
       </div>
@@ -179,12 +210,17 @@ export default function Caja() {
       </div>
 
       {tab === 'billetes' && (
+        <>
+        <p className="text-xs text-gray-400 mb-3">
+          Referencia aproximada: solo cuenta los billetes marcados con los botones rápidos al cobrar.
+          El efectivo esperado oficial es el de arriba.
+        </p>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {BILLETES.map(d => {
             const entrada = billetes[d]?.entrada || 0
             const salida  = billetes[d]?.salida  || 0
             const neto    = entrada - salida
-            const alerta  = salida > entrada
+            const alerta  = false
             return (
               <div key={d} className={`bg-white rounded-xl border shadow-sm p-4 ${alerta ? 'border-red-200 bg-red-50' : 'border-gray-100'}`}>
                 <p className="text-sm font-semibold text-gray-900 mb-3">{labelDenom(d)}</p>
@@ -209,6 +245,7 @@ export default function Caja() {
             )
           })}
         </div>
+        </>
       )}
 
       {tab === 'movimientos' && (
