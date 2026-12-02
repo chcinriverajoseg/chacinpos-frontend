@@ -8,6 +8,7 @@ export default function Reportes() {
   const [ventas, setVentas]             = useState([])
   const [topProductos, setTopProductos] = useState([])
   const [cargando, setCargando]         = useState(true)
+  const [porMedio, setPorMedio]         = useState(null)
 
   useEffect(() => { cargarDatos() }, [])
 
@@ -19,6 +20,7 @@ export default function Reportes() {
       ])
       setResumen(reporteRes.data.resumen)
       setTopProductos(reporteRes.data.top_productos || [])
+      setPorMedio(reporteRes.data.por_medio || null)
       setVentas(ventasRes.data.ventas)
     } catch (err) {
       console.error('Error cargando reportes:', err)
@@ -65,6 +67,21 @@ export default function Reportes() {
         ))}
       </div>
 
+      {porMedio && (
+        <div className="grid grid-cols-3 gap-4">
+          {[
+            { label: 'Efectivo',      value: porMedio.efectivo },
+            { label: 'Tarjeta',       value: porMedio.tarjeta },
+            { label: 'Transferencia', value: porMedio.transferencia },
+          ].map(m => (
+            <div key={m.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+              <p className="text-xs text-gray-400">{m.label}</p>
+              <p className="text-lg font-semibold text-gray-800 mt-0.5">{clp(m.value || 0)}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-100">
@@ -87,7 +104,7 @@ export default function Reportes() {
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-semibold text-green-600">{clp(v.total)}</p>
-                    <p className="text-xs text-gray-400 capitalize">{v.tipo}</p>
+                    <p className="text-xs text-gray-400 capitalize">{v.tipo}{v.medio_pago ? ` · ${v.medio_pago}` : ''}</p>
                   </div>
                 </div>
               ))}

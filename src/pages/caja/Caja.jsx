@@ -84,7 +84,12 @@ export default function Caja() {
           <div className="space-y-2 text-sm">
             <div className="flex justify-between"><span className="text-gray-600">Fondo inicial</span><span className="font-medium">{clp(fondoInicial)}</span></div>
             <div className="flex justify-between"><span className="text-gray-600">Total ventas</span><span className="font-medium text-green-600">{clp(arqueo.total_ventas)}</span></div>
-            <div className="flex justify-between border-t border-gray-200 pt-2"><span className="text-gray-600">Esperado en caja</span><span className="font-medium">{clp(arqueo.total_esperado)}</span></div>
+            {arqueo.por_medio && <>
+              <div className="flex justify-between pl-3 text-xs"><span className="text-gray-500">· Efectivo</span><span>{clp(arqueo.por_medio.efectivo)}</span></div>
+              <div className="flex justify-between pl-3 text-xs"><span className="text-gray-500">· Tarjeta (no está en caja)</span><span>{clp(arqueo.por_medio.tarjeta)}</span></div>
+              <div className="flex justify-between pl-3 text-xs"><span className="text-gray-500">· Transferencia (no está en caja)</span><span>{clp(arqueo.por_medio.transferencia)}</span></div>
+            </>}
+            <div className="flex justify-between border-t border-gray-200 pt-2"><span className="text-gray-600">Efectivo esperado en caja</span><span className="font-medium">{clp(arqueo.total_esperado)}</span></div>
             <div className="flex justify-between"><span className="text-gray-600">Contado real</span><span className="font-medium">{clp(arqueo.turno.total_real)}</span></div>
             <div className={`flex justify-between font-semibold text-base border-t border-gray-200 pt-2 ${diff < 0 ? 'text-red-700' : diff > 0 ? 'text-blue-700' : 'text-green-700'}`}>
               <span>Diferencia</span><span>{clp(diff)}</span>
