@@ -1,7 +1,9 @@
-import { useEffect } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { ShoppingCart, Package, DollarSign, BarChart2, Settings, LogOut, Menu, Bell, AlertTriangle, Users, LayoutDashboard, ShoppingBag, FileText, Building2 } from 'lucide-react'
-import { useStore, useInventarioStore } from '../../store/useStore'
+import { useStore } from '../../store/useStore'
+import { getProductos } from '../../api/productos'
+import { contarAlertasStock } from '../../utils/formato'
 
 
 const NAV = [
@@ -20,10 +22,21 @@ const NAV = [
 
 export default function Layout() {
   const { sidebarOpen, toggleSidebar, user, logout, negocio, cajaAbierta } = useStore()
-  const { productos } = useInventarioStore()
   const navigate = useNavigate()
+  const location = useLocation()
+  const [alertas, setAlertas] = useState(0)
 
-  const alertas = productos.filter(p => p.stock === 0 || p.stock <= p.stockMin).length
+  // Alertas de stock con los productos reales de la base de datos.
+  // Se recalcula al cambiar de pantalla (por ejemplo, después de vender).
+  useEffect(() => {
+    getProductos()
+      .then(res => {
+        const lista = Array.isArray(res.data) ? res.data : (res.data.productos || [])
+        const { bajos, sinStock } = contarAlertasStock(lista)
+        setAlertas(bajos + sinStock)
+      })
+      .catch(() => setAlertas(0))
+  }, [location.pathname])
 
 
 

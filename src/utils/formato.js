@@ -36,10 +36,22 @@ export const totalItem = (item) => {
 
 export const subtotalCarro = (carro) => carro.reduce((s, i) => s + totalItem(i), 0)
 
+// Estado del stock de un producto. Acepta stock_min (backend) o stockMin.
 export const estadoStock = (producto) => {
-  if (producto.stock === 0) return 'sin-stock'
-  if (producto.stock <= producto.stockMin) return 'bajo'
+  const stock = Number(producto.stock) || 0
+  const min   = Number(producto.stock_min ?? producto.stockMin ?? 0)
+  if (stock <= 0)   return 'sin-stock'
+  if (stock <= min) return 'bajo'
   return 'ok'
+}
+
+// Cuenta productos activos con stock bajo o sin stock
+export const contarAlertasStock = (productos = []) => {
+  const activos = productos.filter(p => p.activo !== false)
+  return {
+    bajos:    activos.filter(p => estadoStock(p) === 'bajo').length,
+    sinStock: activos.filter(p => estadoStock(p) === 'sin-stock').length,
+  }
 }
 
 export const fechaCorta = (iso) =>

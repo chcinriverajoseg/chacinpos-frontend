@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Plus, Search, Edit2, Trash2, AlertTriangle, Package } from 'lucide-react'
 import { getProductos, crearProducto, actualizarProducto, eliminarProducto } from '../../api/productos'
-import { clp, estadoStock } from '../../utils/formato'
+import { clp, estadoStock, contarAlertasStock } from '../../utils/formato'
 
 const CATEGORIAS = ['Panaderia','Lacteos','Carniceria','Abarrotes','Bebidas','Verduras','Limpieza','Otro']
 const TIPOS      = [{ value:'unidad', label:'Por unidad' },{ value:'kilo', label:'Por kilo' },{ value:'peso', label:'Por peso (gr)' }]
@@ -28,8 +28,7 @@ export default function Inventario() {
     p.categoria.toLowerCase().includes(busqueda.toLowerCase())
   )
 
-  const stockBajos = productos.filter(p => p.stock > 0 && p.stock <= p.stock_min).length
-  const sinStock   = productos.filter(p => p.stock === 0 && p.activo).length
+  const { bajos: stockBajos, sinStock } = contarAlertasStock(productos)
 
   const abrirNuevo  = () => { setForm(PROD_VACIO); setEditId(null); setModal(true) }
   const abrirEditar = (p) => {
@@ -48,8 +47,9 @@ export default function Inventario() {
       tipo: form.tipo,
       precio: parseFloat(form.precio),
       costo: parseFloat(form.costo) || 0,
-      stock: parseInt(form.stock) || 0,
-      stock_min: parseInt(form.stockMin) || 3,
+      // parseFloat: los productos por kilo tienen decimales (ej. 726,5 kg)
+      stock: parseFloat(String(form.stock).replace(',', '.')) || 0,
+      stock_min: form.stockMin === '' ? 3 : (parseFloat(String(form.stockMin).replace(',', '.')) || 0),
       emoji: form.emoji,
       activo: true,
     }
