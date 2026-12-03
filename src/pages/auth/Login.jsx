@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ShoppingCart, Eye, EyeOff, Lock, User } from 'lucide-react'
 import { useStore } from '../../store/useStore'
 import api from '../../api/axios'
+import { rutaInicio } from '../../utils/permisos'
 
 export default function Login() {
   const [email, setEmail]       = useState('')
@@ -20,7 +21,7 @@ export default function Login() {
     try {
       const res = await api.post('/auth/login', { email, password })
       setUser(res.data.usuario, res.data.token)
-      navigate('/pos')
+      navigate(rutaInicio(res.data.usuario?.rol))
     } catch (err) {
       setError(err.response?.data?.error || 'Error al conectar con el servidor')
     }

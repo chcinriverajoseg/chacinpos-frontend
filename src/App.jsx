@@ -15,10 +15,22 @@ import Configuracion from './pages/config/Configuracion'
 import Alertas from './pages/alertas/Alertas'
 import DTE from './pages/dte/DTE'
 import Sucursales from './pages/sucursales/Sucursales'
+import { puedeVer, rutaInicio } from './utils/permisos'
 
 function PrivateRoute({ children }) {
   const { token } = useStore()
   return token ? children : <Navigate to="/login" replace />
+}
+
+// Si el rol no tiene permiso para esta pantalla, lo manda a su pantalla de inicio
+function ConPermiso({ ruta, children }) {
+  const { user } = useStore()
+  return puedeVer(user?.rol, ruta) ? children : <Navigate to={rutaInicio(user?.rol)} replace />
+}
+
+function Inicio() {
+  const { user } = useStore()
+  return <Navigate to={rutaInicio(user?.rol)} replace />
 }
 
 export default function App() {
@@ -27,22 +39,22 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
-          <Route index element={<Navigate to="/pos" replace />} />
-          <Route path="dashboard"  element={<Dashboard />} />
-          <Route path="pos"        element={<POS />} />
-          <Route path="inventario" element={<Inventario />} />
-          <Route path="caja"       element={<Caja />} />
-          <Route path="reportes"   element={<Reportes />} />
-          <Route path="clientes" element={<Clientes />} />
-          <Route path="alertas" element={<Alertas />} />
+          <Route index element={<Inicio />} />
+          <Route path="dashboard" element={<ConPermiso ruta="/dashboard"><Dashboard /></ConPermiso>} />
+          <Route path="pos" element={<ConPermiso ruta="/pos"><POS /></ConPermiso>} />
+          <Route path="inventario" element={<ConPermiso ruta="/inventario"><Inventario /></ConPermiso>} />
+          <Route path="caja" element={<ConPermiso ruta="/caja"><Caja /></ConPermiso>} />
+          <Route path="reportes" element={<ConPermiso ruta="/reportes"><Reportes /></ConPermiso>} />
+          <Route path="clientes" element={<ConPermiso ruta="/clientes"><Clientes /></ConPermiso>} />
+          <Route path="alertas" element={<ConPermiso ruta="/alertas"><Alertas /></ConPermiso>} />
           
-          <Route path="compras" element={<Compras />} />
-          <Route path="config" element={<Configuracion />} />
-          <Route path="usuarios" element={<Usuarios />} />
-          <Route path="dte" element={<DTE />} />
-          <Route path="sucursales" element={<Sucursales />} />
+          <Route path="compras" element={<ConPermiso ruta="/compras"><Compras /></ConPermiso>} />
+          <Route path="config" element={<ConPermiso ruta="/config"><Configuracion /></ConPermiso>} />
+          <Route path="usuarios" element={<ConPermiso ruta="/usuarios"><Usuarios /></ConPermiso>} />
+          <Route path="dte" element={<ConPermiso ruta="/dte"><DTE /></ConPermiso>} />
+          <Route path="sucursales" element={<ConPermiso ruta="/sucursales"><Sucursales /></ConPermiso>} />
         </Route>
-        <Route path="*" element={<Navigate to="/pos" replace />} />
+        <Route path="*" element={<PrivateRoute><Inicio /></PrivateRoute>} />
       </Routes>
     </BrowserRouter>
   )

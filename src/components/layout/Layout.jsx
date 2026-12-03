@@ -5,6 +5,7 @@ import { useStore } from '../../store/useStore'
 import { getProductos } from '../../api/productos'
 import { contarAlertasStock } from '../../utils/formato'
 import { getConfiguracion } from '../../api/config'
+import { puedeVer } from '../../utils/permisos'
 
 
 const NAV = [
@@ -19,7 +20,7 @@ const NAV = [
   { to: '/alertas', icon: Bell, label: 'Alertas' },
   { to: '/dte', icon: FileText, label: 'DTE / SII' },
   { to: '/sucursales', icon: Building2, label: 'Sucursales' },
-  { to: '/usuarios',   icon: UserCog,   label: 'Usuarios', soloAdmin: true },
+  { to: '/usuarios',   icon: UserCog,   label: 'Usuarios' },
 ]
 
 export default function Layout() {
@@ -86,7 +87,7 @@ export default function Layout() {
 
         {/* Nav */}
         <nav className="flex-1 px-2 py-4 space-y-0.5">
-          {NAV.filter(item => !item.soloAdmin || user?.rol === 'administrador').map(({ to, icon: Icon, label }) => (
+          {NAV.filter(item => puedeVer(user?.rol, item.to)).map(({ to, icon: Icon, label }) => (
             <NavLink key={to} to={to}
               className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors group ${isActive ? 'bg-green-50 text-green-800 font-medium' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}>
               {({ isActive }) => (
