@@ -11,6 +11,9 @@ export default function Sucursales() {
   const [form, setForm]             = useState(FORM_VACIO)
   const [editId, setEditId]         = useState(null)
   const [cargando, setCargando]     = useState(true)
+  const [sinSucursal, setSinSucursal] = useState(0)
+  const [destino, setDestino]       = useState('')
+  const [asignando, setAsignando]   = useState(false)
 
   useEffect(() => { cargarSucursales() }, [])
 
@@ -18,6 +21,11 @@ export default function Sucursales() {
     try {
       const res = await api.get('/sucursales')
       setSucursales(res.data.sucursales)
+      if (!destino && res.data.sucursales?.length) setDestino(res.data.sucursales[0].id)
+      try {
+        const pend = await api.get('/sucursales/sin-asignar')
+        setSinSucursal(pend.data.sin_sucursal || 0)
+      } catch { setSinSucursal(0) }   // solo el administrador puede ver esto
     } catch (err) {
       console.error('Error:', err)
     } finally {
@@ -38,6 +46,21 @@ export default function Sucursales() {
       cerrar()
     } catch (err) {
       alert('Error al guardar sucursal')
+    }
+  }
+
+  // Asigna las ventas antiguas: primero por la sucursal del cajero, el resto a la sucursal elegida
+  const asignarVentas = async () => {
+    if (!destino) return
+    setAsignando(true)
+    try {
+      const res = await api.post('/sucursales/asignar-ventas', { sucursal_id: destino })
+      alert(`${res.data.asignadas} ventas asignadas.`)
+      await cargarSucursales()
+    } catch {
+      alert('No se pudieron asignar las ventas')
+    } finally {
+      setAsignando(false)
     }
   }
 
@@ -62,6 +85,23 @@ export default function Sucursales() {
           <Plus size={16}/> Nueva sucursal
         </button>
       </div>
+
+      {!cargando && sinSucursal > 0 && sucursales.length > 0 && (
+        <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl flex flex-wrap items-center gap-3 text-sm text-amber-800">
+          <p className="flex-1 min-w-[220px]">
+            Hay <span className="font-semibold">{sinSucursal}</span> ventas antiguas sin sucursal.
+            Se asignan según la sucursal del cajero, y las que no tengan, a:
+          </p>
+          <select value={destino} onChange={e => setDestino(e.target.value)}
+            className="px-3 py-1.5 border border-amber-300 rounded-lg bg-white text-sm">
+            {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+          </select>
+          <button onClick={asignarVentas} disabled={asignando}
+            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-medium disabled:opacity-60">
+            {asignando ? 'Asignando…' : 'Asignar ventas'}
+          </button>
+        </div>
+      )}
 
       {cargando ? (
         <div className="flex justify-center py-12">

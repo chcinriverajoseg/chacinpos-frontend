@@ -200,7 +200,7 @@ export default function Reportes() {
                       <p className="text-xs text-gray-400">
                         {fechaHora(v.created_at)} · {v.cliente_nombre || 'Consumidor final'}
                       </p>
-                      <p className="text-xs text-gray-400">{v.cajero || 'Cajero'}</p>
+                      <p className="text-xs text-gray-400">{v.cajero || 'Cajero'}{v.sucursal ? ` · ${v.sucursal}` : ''}</p>
                       {pagos.length > 0 && (
                         <p className="text-xs text-gray-500 mt-1">
                           {pagos.map(p => `${NOMBRE_MEDIO[p.medio] || p.medio} ${clp(p.monto)}`).join(' · ')}

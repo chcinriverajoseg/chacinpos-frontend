@@ -4,7 +4,7 @@ import api from '../../api/axios'
 import { useStore } from '../../store/useStore'
 
 const ROLES = ['administrador', 'cajero', 'bodega']
-const FORM_VACIO = { nombre: '', email: '', password: '', rol: 'cajero' }
+const FORM_VACIO = { nombre: '', email: '', password: '', rol: 'cajero', sucursal_id: '' }
 
 export default function Usuarios() {
   const { user } = useStore()
@@ -15,8 +15,12 @@ export default function Usuarios() {
   const [editId, setEditId]       = useState(null)
   const [passForm, setPassForm]   = useState({ id: null, password: '' })
   const [cargando, setCargando]   = useState(true)
+  const [sucursales, setSucursales] = useState([])
 
-  useEffect(() => { cargarUsuarios() }, [])
+  useEffect(() => {
+    cargarUsuarios()
+    api.get('/sucursales').then(res => setSucursales(res.data.sucursales || [])).catch(() => {})
+  }, [])
 
   const cargarUsuarios = async () => {
     try {
@@ -29,9 +33,13 @@ export default function Usuarios() {
     }
   }
 
-  const abrirNuevo  = () => { setForm(FORM_VACIO); setEditId(null); setModal(true) }
+  // Si hay una sola sucursal, se preselecciona
+  const abrirNuevo  = () => {
+    setForm({ ...FORM_VACIO, sucursal_id: sucursales.length === 1 ? sucursales[0].id : '' })
+    setEditId(null); setModal(true)
+  }
   const abrirEditar = (u) => {
-    setForm({ nombre: u.nombre, email: u.email, password: '', rol: u.rol })
+    setForm({ nombre: u.nombre, email: u.email, password: '', rol: u.rol, sucursal_id: u.sucursal_id || '' })
     setEditId(u.id)
     setModal(true)
   }
@@ -42,9 +50,9 @@ export default function Usuarios() {
     if (!editId && !form.password) return alert('La contraseña es requerida')
     try {
       if (editId) {
-        await api.put(`/usuarios/${editId}`, { nombre: form.nombre, email: form.email, rol: form.rol, activo: true })
+        await api.put(`/usuarios/${editId}`, { nombre: form.nombre, email: form.email, rol: form.rol, activo: true, sucursal_id: form.sucursal_id || null })
       } else {
-        await api.post('/usuarios', form)
+        await api.post('/usuarios', { ...form, sucursal_id: form.sucursal_id || null })
       }
       await cargarUsuarios()
       cerrar()
@@ -112,6 +120,7 @@ export default function Usuarios() {
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Usuario</th>
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Email</th>
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Rol</th>
+                <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Sucursal</th>
                 <th className="text-center px-4 py-3 text-xs font-medium text-gray-500">Estado</th>
                 <th className="px-4 py-3"></th>
               </tr>
@@ -135,6 +144,9 @@ export default function Usuarios() {
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${colorRol(u.rol)}`}>
                       {u.rol}
                     </span>
+                  </td>
+                  <td className="px-4 py-3 text-gray-600">
+                    {u.sucursal || <span className="text-xs text-amber-600">Sin asignar</span>}
                   </td>
                   <td className="px-4 py-3 text-center">
                     {u.activo
@@ -201,6 +213,15 @@ export default function Usuarios() {
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200">
                   {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Sucursal</label>
+                <select value={form.sucursal_id} onChange={e => setForm(f=>({...f,sucursal_id:e.target.value}))}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200">
+                  <option value="">Sin asignar</option>
+                  {sucursales.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                </select>
+                <p className="text-xs text-gray-400 mt-1">Las ventas de este usuario quedan registradas en esta sucursal.</p>
               </div>
             </div>
             <div className="flex gap-3 mt-5">
