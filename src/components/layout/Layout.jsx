@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { ShoppingCart, Package, DollarSign, BarChart2, Settings, LogOut, Menu, Bell, AlertTriangle, Users, LayoutDashboard, ShoppingBag, FileText, Building2 } from 'lucide-react'
+import { ShoppingCart, Package, DollarSign, BarChart2, Settings, LogOut, Menu, Bell, AlertTriangle, Users, LayoutDashboard, ShoppingBag, FileText, Building2, UserCog } from 'lucide-react'
 import { useStore } from '../../store/useStore'
 import { getProductos } from '../../api/productos'
 import { contarAlertasStock } from '../../utils/formato'
+import { getConfiguracion } from '../../api/config'
 
 
 const NAV = [
@@ -18,10 +19,11 @@ const NAV = [
   { to: '/alertas', icon: Bell, label: 'Alertas' },
   { to: '/dte', icon: FileText, label: 'DTE / SII' },
   { to: '/sucursales', icon: Building2, label: 'Sucursales' },
+  { to: '/usuarios',   icon: UserCog,   label: 'Usuarios', soloAdmin: true },
 ]
 
 export default function Layout() {
-  const { sidebarOpen, toggleSidebar, user, logout, negocio, cajaAbierta } = useStore()
+  const { sidebarOpen, toggleSidebar, user, logout, negocio, cajaAbierta, setNegocio } = useStore()
   const navigate = useNavigate()
   const location = useLocation()
   const [alertas, setAlertas] = useState(0)
@@ -39,6 +41,19 @@ export default function Layout() {
   }, [location.pathname])
 
 
+
+  // Nombre real del negocio (Configuración) para el menú lateral
+  useEffect(() => {
+    getConfiguracion()
+      .then(res => {
+        const c = res.data.configuracion
+        if (c) setNegocio({
+          nombre: c.nombre_negocio, rut: c.rut, giro: c.giro,
+          direccion: c.direccion, telefono: c.telefono, email: c.email,
+        })
+      })
+      .catch(() => {})
+  }, [])
 
   const handleLogout = () => { logout(); navigate('/login') }
 
@@ -71,7 +86,7 @@ export default function Layout() {
 
         {/* Nav */}
         <nav className="flex-1 px-2 py-4 space-y-0.5">
-          {NAV.map(({ to, icon: Icon, label }) => (
+          {NAV.filter(item => !item.soloAdmin || user?.rol === 'administrador').map(({ to, icon: Icon, label }) => (
             <NavLink key={to} to={to}
               className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors group ${isActive ? 'bg-green-50 text-green-800 font-medium' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}>
               {({ isActive }) => (

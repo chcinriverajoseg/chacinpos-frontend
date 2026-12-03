@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { Building2, Save, CheckCircle } from 'lucide-react'
+import { Building2, Save, CheckCircle, UserCog, ChevronRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useStore } from '../../store/useStore'
 import api from '../../api/axios'
 
@@ -80,6 +81,29 @@ export default function Configuracion() {
           <p className="text-sm text-gray-500">Estos datos aparecen en las boletas y facturas</p>
         </div>
       </div>
+
+      {esAdmin && (
+        <div className="grid sm:grid-cols-2 gap-3 mb-6">
+          <Link to="/usuarios"
+            className="flex items-center gap-3 p-4 bg-white rounded-xl border border-gray-100 shadow-sm hover:border-green-300 transition-colors">
+            <div className="w-9 h-9 rounded-lg bg-purple-50 flex items-center justify-center"><UserCog size={18} className="text-purple-600"/></div>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-gray-900">Usuarios</p>
+              <p className="text-xs text-gray-400">Cajeros, roles y sucursal de cada uno</p>
+            </div>
+            <ChevronRight size={16} className="text-gray-300"/>
+          </Link>
+          <Link to="/sucursales"
+            className="flex items-center gap-3 p-4 bg-white rounded-xl border border-gray-100 shadow-sm hover:border-green-300 transition-colors">
+            <div className="w-9 h-9 rounded-lg bg-green-50 flex items-center justify-center"><Building2 size={18} className="text-green-600"/></div>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-gray-900">Sucursales</p>
+              <p className="text-xs text-gray-400">Locales y ventas de cada uno</p>
+            </div>
+            <ChevronRight size={16} className="text-gray-300"/>
+          </Link>
+        </div>
+      )}
 
       {!esAdmin && (
         <div className="mb-4 text-sm text-amber-700 bg-amber-50 px-4 py-3 rounded-lg">

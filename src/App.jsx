@@ -38,6 +38,7 @@ export default function App() {
           
           <Route path="compras" element={<Compras />} />
           <Route path="config" element={<Configuracion />} />
+          <Route path="usuarios" element={<Usuarios />} />
           <Route path="dte" element={<DTE />} />
           <Route path="sucursales" element={<Sucursales />} />
         </Route>
