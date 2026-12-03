@@ -262,7 +262,7 @@ export default function Usuarios() {
             </div>
           </div>
         </div>
-      )}npm run dev
+      )}
       
     </div>
   )
