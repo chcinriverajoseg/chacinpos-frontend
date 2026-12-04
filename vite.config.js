@@ -32,6 +32,8 @@ export default defineConfig({
         ]
       },
       workbox: {
+        // La versión nueva toma control de las pestañas abiertas apenas se activa
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
         runtimeCaching: [
           {

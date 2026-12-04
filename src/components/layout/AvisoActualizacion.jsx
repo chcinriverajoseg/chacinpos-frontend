@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { RefreshCw, X } from 'lucide-react'
 
@@ -21,6 +22,19 @@ export default function AvisoActualizacion() {
     },
   })
 
+  const [actualizando, setActualizando] = useState(false)
+
+  const actualizar = async () => {
+    setActualizando(true)
+    try {
+      await updateServiceWorker(true)
+    } catch (e) {
+      console.error('Error al actualizar:', e)
+    }
+    // Respaldo: si la página no se recargó sola (por ejemplo, después de Ctrl+Shift+R), recargarla
+    setTimeout(() => window.location.reload(), 1500)
+  }
+
   if (!hayNueva) return null
 
   return (
@@ -29,9 +43,9 @@ export default function AvisoActualizacion() {
       <div className="flex-1">
         <p className="text-sm font-medium">Hay una versión nueva de ChacinPOS</p>
         <p className="text-xs text-gray-300 mt-0.5">Termina la venta en curso y luego actualiza.</p>
-        <button onClick={() => updateServiceWorker(true)}
+        <button onClick={actualizar} disabled={actualizando}
           className="mt-3 px-3 py-1.5 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium">
-          Actualizar ahora
+          {actualizando ? 'Actualizando…' : 'Actualizar ahora'}
         </button>
       </div>
       <button onClick={() => setHayNueva(false)} className="text-gray-400 hover:text-white" title="Más tarde">
