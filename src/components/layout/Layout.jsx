@@ -6,6 +6,7 @@ import { getProductos } from '../../api/productos'
 import { contarAlertasStock } from '../../utils/formato'
 import { getConfiguracion } from '../../api/config'
 import { puedeVer } from '../../utils/permisos'
+import AvisoActualizacion from './AvisoActualizacion'
 
 
 const NAV = [
@@ -146,6 +147,7 @@ export default function Layout() {
           </button>
         </header>
         <main className="flex-1 overflow-auto">
+          <AvisoActualizacion />
           <Outlet />
         </main>
       </div>

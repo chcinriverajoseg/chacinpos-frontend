@@ -11,6 +11,14 @@ import api from '../../api/axios'
 
 const COLORES = ['#1D9E75', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899']
 
+// Saludo según la hora de Chile
+const saludo = () => {
+  const hora = Number(new Intl.DateTimeFormat('es-CL', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Santiago' }).format(new Date()))
+  if (hora >= 5 && hora < 12) return 'Buenos días'
+  if (hora >= 12 && hora < 20) return 'Buenas tardes'
+  return 'Buenas noches'
+}
+
 export default function Dashboard() {
   const { user, negocio } = useStore()
   const navigate = useNavigate()
@@ -81,7 +89,7 @@ export default function Dashboard() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold text-gray-900">
-            Buenos días, {user?.nombre?.split(' ')[0] || 'usuario'} 👋
+            {saludo()}, {user?.nombre?.split(' ')[0] || 'usuario'} 👋
           </h1>
           <p className="text-gray-500 text-sm mt-0.5">
             {negocio.nombre} · {new Date().toLocaleDateString('es-CL', { weekday:'long', day:'numeric', month:'long' })}
@@ -211,15 +219,20 @@ export default function Dashboard() {
           ) : (
             <ResponsiveContainer width="100%" height={180}>
               <PieChart>
-                <Pie data={datosCategoria} cx="50%" cy="50%" outerRadius={70}
-                  dataKey="value" nameKey="name"
-                  label={({ name, percent }) => `${name} ${(percent*100).toFixed(0)}%`}
-                  labelLine={false}>
+                <Pie data={datosCategoria} cx="40%" cy="50%" innerRadius={40} outerRadius={70}
+                  dataKey="value" nameKey="name" paddingAngle={2}>
                   {datosCategoria.map((_, i) => (
                     <Cell key={i} fill={COLORES[i % COLORES.length]}/>
                   ))}
                 </Pie>
                 <Tooltip formatter={v => clp(v)}/>
+                {/* Leyenda al costado: los nombres ya no se cortan */}
+                <Legend layout="vertical" align="right" verticalAlign="middle" iconType="circle" iconSize={8}
+                  formatter={(nombre, entry) => {
+                    const total = datosCategoria.reduce((s, d) => s + d.value, 0) || 1
+                    const pct = Math.round((entry.payload.value / total) * 100)
+                    return <span className="text-xs text-gray-600">{nombre} {pct}%</span>
+                  }}/>
               </PieChart>
             </ResponsiveContainer>
           )}
