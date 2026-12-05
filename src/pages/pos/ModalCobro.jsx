@@ -291,14 +291,24 @@ export default function ModalCobro({ carro, subtotal, onClose, onConfirm }) {
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Tarjeta</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-gray-500">Tarjeta</label>
+                    <button type="button" onClick={() => setMontoTarjeta(String(Math.max(0, subtotal - (parseFloat(montoTransf) || 0))))}
+                      className="text-xs text-green-700 hover:underline">Resto</button>
+                  </div>
                   <input type="number" min="0" value={montoTarjeta} onChange={e => setMontoTarjeta(e.target.value)}
+                    onWheel={e => e.currentTarget.blur()}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"
                     placeholder="0" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Transferencia</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-gray-500">Transferencia</label>
+                    <button type="button" onClick={() => setMontoTransf(String(Math.max(0, subtotal - (parseFloat(montoTarjeta) || 0))))}
+                      className="text-xs text-green-700 hover:underline">Resto</button>
+                  </div>
                   <input type="number" min="0" value={montoTransf} onChange={e => setMontoTransf(e.target.value)}
+                    onWheel={e => e.currentTarget.blur()}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"
                     placeholder="0" />
                 </div>

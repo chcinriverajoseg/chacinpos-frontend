@@ -13,17 +13,20 @@ export default function DTE() {
   const [folios, setFolios]         = useState([])
   const [cargando, setCargando]     = useState(true)
   const [tab, setTab]               = useState('documentos')
+  const [estado, setEstado]         = useState(null)   // proveedor activo del adaptador
 
   useEffect(() => { cargarDatos() }, [])
 
   const cargarDatos = async () => {
     try {
-      const [docsRes, foliosRes] = await Promise.all([
+      const [docsRes, foliosRes, estadoRes] = await Promise.all([
         api.get('/dte'),
         api.get('/dte/folios'),
+        api.get('/dte/estado').catch(() => ({ data: null })),
       ])
       setDocumentos(docsRes.data.documentos)
       setFolios(foliosRes.data.folios)
+      setEstado(estadoRes.data)
     } catch (err) {
       console.error('Error:', err)
     } finally {
@@ -45,21 +48,38 @@ export default function DTE() {
             <FileText size={20} className="text-green-600"/>
             Documentos Tributarios Electrónicos
           </h1>
-          <p className="text-sm text-gray-400 mt-0.5">Estructura DTE lista — falta certificado digital SII para envío real</p>
-        </div>
-      </div>
-
-      {/* Banner informativo */}
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 flex gap-3">
-        <AlertTriangle size={20} className="text-amber-600 flex-shrink-0 mt-0.5"/>
-        <div>
-          <p className="text-sm font-medium text-amber-800">Modo de prueba — Sin envío al SII</p>
-          <p className="text-sm text-amber-700 mt-1">
-            El sistema genera el XML en formato DTE correcto. Para enviar al SII necesitas:
-            1) Certificado digital de firma electrónica, 2) Archivos CAF del SII, 3) Certificación como emisor electrónico.
+          <p className="text-sm text-gray-400 mt-0.5">
+            {estado?.envia_al_sii ? `Conectado al SII mediante ${estado.proveedor}` : 'Modo de prueba: los documentos no se envían al SII'}
           </p>
         </div>
       </div>
+
+      {/* Estado de la conexión con el SII */}
+      {estado?.envia_al_sii ? (
+        <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-6 flex gap-3">
+          <CheckCircle size={20} className="text-green-600 flex-shrink-0 mt-0.5"/>
+          <div>
+            <p className="text-sm font-medium text-green-800">Conectado al SII · {estado.proveedor}</p>
+            <p className="text-sm text-green-700 mt-1">Los documentos se firman y se envían al SII al emitirlos.</p>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 flex gap-3">
+          <AlertTriangle size={20} className="text-amber-600 flex-shrink-0 mt-0.5"/>
+          <div>
+            <p className="text-sm font-medium text-amber-800">Modo de prueba — Sin envío al SII</p>
+            <p className="text-sm text-amber-700 mt-1">
+              Los documentos se generan pero no tienen validez tributaria. Para emitir boletas reales falta conectar
+              un proveedor (SimpleAPI) y, por cada negocio: firma electrónica, folios (CAF) y habilitación ante el SII.
+            </p>
+            {estado?.solicitado && estado.solicitado !== estado.proveedor && (
+              <p className="text-xs text-amber-700 mt-2">
+                Se pidió usar «{estado.solicitado}», pero todavía no está configurado.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-1 mb-5 bg-gray-100 p-1 rounded-xl w-fit">
@@ -108,9 +128,13 @@ export default function DTE() {
                     <td className="px-4 py-3 text-right text-gray-600">{clp(d.monto_iva)}</td>
                     <td className="px-4 py-3 text-right font-semibold text-gray-900">{clp(d.monto_total)}</td>
                     <td className="px-4 py-3 text-center">
-                      {d.estado === 'generado'
-                        ? <span className="text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-medium">✓ Generado</span>
-                        : <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">{d.estado}</span>
+                      {d.estado === 'generado' && (d.proveedor || 'local') === 'local'
+                        ? <span title={d.mensaje || ''} className="text-xs bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full font-medium">Prueba (sin SII)</span>
+                        : d.estado === 'aceptado'
+                          ? <span className="text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-medium">✓ Aceptado SII</span>
+                          : d.estado === 'rechazado'
+                            ? <span title={d.mensaje || ''} className="text-xs bg-red-50 text-red-700 px-2 py-0.5 rounded-full font-medium">Rechazado</span>
+                            : <span title={d.mensaje || ''} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full font-medium">{d.estado}</span>
                       }
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-400">{fechaHora(d.created_at)}</td>
@@ -131,7 +155,7 @@ export default function DTE() {
             <div className="flex flex-col items-center py-16 text-gray-300">
               <FileText size={36} className="mb-2 opacity-40"/>
               <p className="text-sm">Sin documentos emitidos aún</p>
-              <p className="text-xs mt-1">Los DTEs se generan automáticamente al cobrar</p>
+              <p className="text-xs mt-1">Cuando se conecte el proveedor, la boleta se emitirá al cobrar</p>
             </div>
           )}
         </div>
