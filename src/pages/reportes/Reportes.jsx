@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { BarChart2, TrendingUp, FileText, RefreshCw, Sparkles } from 'lucide-react'
+import { BarChart2, TrendingUp, FileText, RefreshCw, Sparkles, Ban, X } from 'lucide-react'
 import api from '../../api/axios'
 import { clp, fechaHora } from '../../utils/formato'
 
@@ -28,6 +28,10 @@ export default function Reportes() {
   const [ultimaAct, setUltimaAct]       = useState(null)
   const [cambios, setCambios]           = useState(null)    // qué cambió desde la actualización anterior
   const [aviso, setAviso]               = useState('')
+  const [anulando, setAnulando]         = useState(null)    // venta que se está por anular
+  const [motivo, setMotivo]             = useState('')
+  const [errorAnular, setErrorAnular]   = useState('')
+  const [enviando, setEnviando]         = useState(false)
   const anterior     = useRef(null)
   const ultimaActRef = useRef(null)
   const ocupado      = useRef(false)
@@ -85,6 +89,30 @@ export default function Reportes() {
       setCargando(false)
       setActualizando(false)
       ocupado.current = false
+    }
+  }
+
+  const abrirAnular = (venta) => {
+    setAnulando(venta)
+    setMotivo('')
+    setErrorAnular('')
+  }
+
+  const confirmarAnular = async () => {
+    if (motivo.trim().length < 3) { setErrorAnular('Escribe el motivo de la anulación'); return }
+    setEnviando(true)
+    setErrorAnular('')
+    try {
+      const { data } = await api.post(`/ventas/${anulando.id}/anular`, { motivo: motivo.trim() })
+      setAnulando(null)
+      mostrarAviso(data.mensaje || 'Venta anulada', 5000)
+      anterior.current = null          // la próxima carga no debe mostrarse como "venta nueva"
+      setCambios(null)
+      await cargarDatos()
+    } catch (err) {
+      setErrorAnular(err.response?.data?.error || 'No se pudo anular la venta')
+    } finally {
+      setEnviando(false)
     }
   }
 
@@ -181,7 +209,10 @@ export default function Reportes() {
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-100 flex justify-between items-center">
             <h2 className="text-sm font-semibold text-gray-700">Historial de ventas de hoy</h2>
-            <span className="text-xs text-gray-400">{ventas.length} ventas</span>
+            <span className="text-xs text-gray-400">
+              {ventas.filter(v => !v.anulada).length} ventas
+              {ventas.some(v => v.anulada) ? ` · ${ventas.filter(v => v.anulada).length} anuladas` : ''}
+            </span>
           </div>
           {ventas.length === 0 ? (
             <div className="py-12 text-center text-gray-300 text-sm">Sin ventas hoy todavía</div>
@@ -191,16 +222,24 @@ export default function Reportes() {
                 const esNueva = cambios?.nuevasIds?.has(v.id)
                 const pagos = Array.isArray(v.pagos) ? v.pagos : []
                 return (
-                  <div key={v.id} className={`px-4 py-3 flex items-start justify-between gap-3 ${esNueva ? 'bg-green-50' : ''}`}>
+                  <div key={v.id} className={`px-4 py-3 flex items-start justify-between gap-3 ${v.anulada ? 'bg-red-50/60' : esNueva ? 'bg-green-50' : ''}`}>
                     <div>
                       <p className="text-sm font-medium text-gray-900 flex items-center gap-2">
                         {v.tipo === 'factura' ? '📄' : '🧾'} Folio #{v.folio}
-                        {esNueva && <span className="text-[10px] font-semibold uppercase bg-green-600 text-white px-1.5 py-0.5 rounded">Nueva</span>}
+                        {v.anulada && <span className="text-[10px] font-semibold uppercase bg-red-600 text-white px-1.5 py-0.5 rounded">Anulada</span>}
+                        {esNueva && !v.anulada && <span className="text-[10px] font-semibold uppercase bg-green-600 text-white px-1.5 py-0.5 rounded">Nueva</span>}
                       </p>
                       <p className="text-xs text-gray-400">
                         {fechaHora(v.created_at)} · {v.cliente_nombre || 'Consumidor final'}
                       </p>
                       <p className="text-xs text-gray-400">{v.cajero || 'Cajero'}{v.sucursal ? ` · ${v.sucursal}` : ''}</p>
+                      {v.anulada && (
+                        <p className="text-xs text-red-600 mt-1">
+                          Anulada{v.anulada_at ? ` el ${fechaHora(v.anulada_at)}` : ''}
+                          {v.anulada_por_nombre ? ` por ${v.anulada_por_nombre}` : ''}
+                          {v.motivo_anulacion ? ` · "${v.motivo_anulacion}"` : ''}
+                        </p>
+                      )}
                       {pagos.length > 0 && (
                         <p className="text-xs text-gray-500 mt-1">
                           {pagos.map(p => `${NOMBRE_MEDIO[p.medio] || p.medio} ${clp(p.monto)}`).join(' · ')}
@@ -209,10 +248,16 @@ export default function Reportes() {
                       )}
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-sm font-semibold text-green-600">{clp(v.total)}</p>
+                      <p className={`text-sm font-semibold ${v.anulada ? 'text-gray-400 line-through' : 'text-green-600'}`}>{clp(v.total)}</p>
                       <p className="text-xs text-gray-400 capitalize">
                         {v.tipo}{v.medio_pago ? ` · ${MEDIO_VENTA[v.medio_pago] || v.medio_pago}` : ''}
                       </p>
+                      {!v.anulada && (
+                        <button onClick={() => abrirAnular(v)}
+                          className="mt-1 inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-700 hover:underline">
+                          <Ban size={12}/> Anular
+                        </button>
+                      )}
                     </div>
                   </div>
                 )
@@ -250,6 +295,44 @@ export default function Reportes() {
           )}
         </div>
       </div>
+
+      {anulando && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-5 space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-gray-900">Anular folio #{anulando.folio}</h3>
+                <p className="text-sm text-gray-500">{clp(anulando.total)} · {fechaHora(anulando.created_at)}</p>
+              </div>
+              <button onClick={() => setAnulando(null)} className="text-gray-400 hover:text-gray-600"><X size={18}/></button>
+            </div>
+            <div className="text-sm text-gray-600 bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1">
+              <p>• Se devuelve el stock de todos los productos.</p>
+              <p>• La venta deja de contar en la caja y en los reportes.</p>
+              <p>• Devuelve al cliente lo que pagó: {(Array.isArray(anulando.pagos) && anulando.pagos.length > 0)
+                ? anulando.pagos.map(p => `${MEDIO_VENTA[p.medio] || p.medio} ${clp(p.monto)}`).join(' · ')
+                : clp(anulando.total)}.</p>
+              <p>• No se puede deshacer.</p>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-gray-600">Motivo</label>
+              <input autoFocus value={motivo} onChange={e => setMotivo(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') confirmarAnular() }}
+                placeholder="Ej: se cobró mal el peso, cliente devolvió el producto"
+                className="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-200"/>
+            </div>
+            {errorAnular && <p className="text-sm text-red-600">{errorAnular}</p>}
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setAnulando(null)} disabled={enviando}
+                className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50">Cancelar</button>
+              <button onClick={confirmarAnular} disabled={enviando}
+                className="px-4 py-2 text-sm text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-60">
+                {enviando ? 'Anulando…' : 'Anular venta'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
