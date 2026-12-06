@@ -1,15 +1,112 @@
 import { useState, useEffect } from 'react'
-import { DollarSign, AlertTriangle, TrendingUp, TrendingDown, CheckCircle, XCircle } from 'lucide-react'
+import { DollarSign, AlertTriangle, TrendingUp, TrendingDown, CheckCircle, XCircle, ArrowDownCircle, ArrowUpCircle, X } from 'lucide-react'
 import { useStore, useCajaStore } from '../../store/useStore'
 import { clp, labelDenom } from '../../utils/formato'
 import api from '../../api/axios'
 
 const BILLETES = [50000, 20000, 10000, 5000, 2000, 1000, 500, 100]
+const MOTIVOS = {
+  retiro:  ['Pago a proveedor', 'Retiro del dueño', 'Compra de insumos', 'Depósito en banco'],
+  ingreso: ['Sencillo para vuelto', 'Aporte del dueño', 'Devolución de proveedor'],
+}
+
+// Ventana para registrar un retiro o ingreso de efectivo
+function ModalAjuste({ efectivoActual, onClose, onGuardado }) {
+  const [tipo, setTipo]       = useState('retiro')
+  const [monto, setMonto]     = useState('')
+  const [motivo, setMotivo]   = useState('')
+  const [error, setError]     = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const num = Math.round(parseFloat(monto) || 0)
+
+  const guardar = async () => {
+    if (num <= 0) return setError('Ingresa un monto mayor a $0')
+    if (motivo.trim().length < 3) return setError('Escribe el motivo')
+    if (tipo === 'retiro' && num > efectivoActual) return setError(`No hay suficiente efectivo (hay ${clp(efectivoActual)})`)
+    setEnviando(true); setError('')
+    try {
+      await api.post('/turnos/ajuste', { tipo, monto: num, motivo: motivo.trim() })
+      onGuardado(tipo === 'retiro' ? `Retiro de ${clp(num)} registrado` : `Ingreso de ${clp(num)} registrado`)
+    } catch (err) {
+      setError(err.response?.data?.error || 'No se pudo registrar')
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-5 space-y-4">
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="text-base font-semibold text-gray-900">Retiro o ingreso de efectivo</h3>
+            <p className="text-xs text-gray-500">Efectivo en caja ahora: {clp(efectivoActual)}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X size={18}/></button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {[['retiro', 'Retiro (sale plata)', ArrowUpCircle, 'red'], ['ingreso', 'Ingreso (entra plata)', ArrowDownCircle, 'green']].map(([id, label, Icon, c]) => (
+            <button key={id} onClick={() => { setTipo(id); setMotivo(''); setError('') }}
+              className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl border text-sm font-medium
+                ${tipo === id
+                  ? (c === 'red' ? 'bg-red-50 border-red-400 text-red-700' : 'bg-green-50 border-green-500 text-green-800')
+                  : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
+              <Icon size={15}/>{label}
+            </button>
+          ))}
+        </div>
+
+        <div>
+          <label className="text-xs font-medium text-gray-600">Monto</label>
+          <input type="number" min="0" autoFocus value={monto} onChange={e => setMonto(e.target.value)}
+            onWheel={e => e.currentTarget.blur()}
+            className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-lg text-lg font-semibold focus:outline-none focus:ring-2 focus:ring-green-200"
+            placeholder="0"/>
+        </div>
+
+        <div>
+          <label className="text-xs font-medium text-gray-600">Motivo</label>
+          <div className="flex flex-wrap gap-1.5 mt-1 mb-2">
+            {MOTIVOS[tipo].map(m => (
+              <button key={m} onClick={() => setMotivo(m)}
+                className={`px-2.5 py-1 rounded-lg text-xs border ${motivo === m ? 'border-green-500 bg-green-50 text-green-800' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}>
+                {m}
+              </button>
+            ))}
+          </div>
+          <input value={motivo} onChange={e => setMotivo(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') guardar() }}
+            placeholder="Ej: pago a Distribuidora Sur, factura 123"
+            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"/>
+        </div>
+
+        {num > 0 && !error && (
+          <p className="text-sm text-gray-600">
+            Efectivo en caja quedará en <span className="font-semibold">{clp(efectivoActual + (tipo === 'retiro' ? -num : num))}</span>
+          </p>
+        )}
+        {error && <p className="text-sm text-red-600">{error}</p>}
+
+        <div className="flex justify-end gap-2">
+          <button onClick={onClose} disabled={enviando}
+            className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50">Cancelar</button>
+          <button onClick={guardar} disabled={enviando}
+            className={`px-4 py-2 text-sm text-white rounded-lg disabled:opacity-60 ${tipo === 'retiro' ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}>
+            {enviando ? 'Guardando…' : tipo === 'retiro' ? 'Registrar retiro' : 'Registrar ingreso'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function Caja() {
   const { cajaAbierta, abrirCaja, cerrarCaja, fondoInicial, cajaId } = useStore()
   const { resetCaja } = useCajaStore()
   const [movimientos, setMovimientos] = useState([])   // billetes de las ventas del turno (servidor)
+  const [ajustes, setAjustes]         = useState([])   // retiros e ingresos de efectivo
+  const [modalAjuste, setModalAjuste] = useState(false)
+  const [aviso, setAviso]             = useState('')
   const [fondoForm, setFondoForm]   = useState({})
   const [conteoReal, setConteoReal] = useState({})
   const [tab, setTab]               = useState('billetes')
@@ -29,6 +126,7 @@ export default function Caja() {
       setTurnoServidor(turno)
       setResumen(res.data.resumen)
       setMovimientos(res.data.movimientos || [])
+      setAjustes(res.data.ajustes || [])
       const st = useStore.getState()
       if (turno && (!st.cajaAbierta || st.cajaId !== turno.id)) {
         abrirCaja(Number(turno.fondo_inicial) || 0, turno.id)
@@ -71,6 +169,8 @@ export default function Caja() {
   const efectivoEsperado = resumen?.total_esperado ?? fondoTurno
   const totalVentas      = resumen?.total_ventas ?? 0
   const porMedio         = resumen?.por_medio || { efectivo: 0, tarjeta: 0, transferencia: 0 }
+  const ingresos         = resumen?.ingresos || 0
+  const retiros          = resumen?.retiros || 0
 
   const handleAbrirCaja = async () => {
     if (fondoTotal <= 0) return alert('Ingresa el fondo inicial')
@@ -138,6 +238,12 @@ export default function Caja() {
               <div className="flex justify-between pl-3 text-xs"><span className="text-gray-500">· Tarjeta (no está en caja)</span><span>{clp(arqueo.por_medio.tarjeta)}</span></div>
               <div className="flex justify-between pl-3 text-xs"><span className="text-gray-500">· Transferencia (no está en caja)</span><span>{clp(arqueo.por_medio.transferencia)}</span></div>
             </>}
+            {Number(arqueo.ingresos) > 0 && (
+              <div className="flex justify-between"><span className="text-gray-600">Ingresos de efectivo</span><span className="font-medium text-green-600">+{clp(arqueo.ingresos)}</span></div>
+            )}
+            {Number(arqueo.retiros) > 0 && (
+              <div className="flex justify-between"><span className="text-gray-600">Retiros de efectivo</span><span className="font-medium text-red-600">-{clp(arqueo.retiros)}</span></div>
+            )}
             <div className="flex justify-between border-t border-gray-200 pt-2"><span className="text-gray-600">Efectivo esperado en caja</span><span className="font-medium">{clp(arqueo.total_esperado)}</span></div>
             <div className="flex justify-between"><span className="text-gray-600">Contado real</span><span className="font-medium">{clp(arqueo.turno.total_real)}</span></div>
             <div className={`flex justify-between font-semibold text-base border-t border-gray-200 pt-2 ${diff < 0 ? 'text-red-700' : diff > 0 ? 'text-blue-700' : 'text-green-700'}`}>
@@ -190,11 +296,29 @@ export default function Caja() {
     <div className="p-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-lg font-semibold text-gray-900">Control de caja</h1>
+        <div className="flex items-center gap-2">
+        {aviso && <span className="text-xs text-green-700">{aviso}</span>}
+        <button onClick={() => setModalAjuste(true)}
+          className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:bg-gray-50 text-gray-700 font-medium rounded-lg text-sm transition-colors">
+          <ArrowUpCircle size={15}/> Retiro / Ingreso
+        </button>
         <button onClick={() => setTab('cierre')}
           className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg text-sm transition-colors">
           Cerrar caja
         </button>
+        </div>
       </div>
+
+      {modalAjuste && (
+        <ModalAjuste efectivoActual={efectivoEsperado}
+          onClose={() => setModalAjuste(false)}
+          onGuardado={async (texto) => {
+            setModalAjuste(false)
+            setAviso(texto)
+            setTimeout(() => setAviso(''), 4000)
+            await cargarResumen()
+          }} />
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
         {[
@@ -202,7 +326,9 @@ export default function Caja() {
           { label:'Ventas del turno',   value: clp(totalVentas),      color:'text-green-600',
             sub: `${resumen?.transacciones ?? 0} ventas` },
           { label:'Efectivo esperado',  value: clp(efectivoEsperado), color:'text-green-700',
-            sub: `Fondo + ${clp(porMedio.efectivo)} en efectivo` },
+            sub: `Fondo + ${clp(porMedio.efectivo)} en efectivo`
+              + (ingresos ? ` + ${clp(ingresos)} ingresos` : '')
+              + (retiros ? ` − ${clp(retiros)} retiros` : '') },
           { label:'Tarjeta / Transf.',  value: clp(porMedio.tarjeta + porMedio.transferencia), color:'text-blue-600',
             sub: `${clp(porMedio.tarjeta)} tarjeta · ${clp(porMedio.transferencia)} transf.` },
         ].map(s => (
@@ -215,11 +341,12 @@ export default function Caja() {
       </div>
 
       <div className="flex gap-1 mb-4 bg-gray-100 p-1 rounded-xl w-fit">
-        {['billetes','movimientos','cierre'].map(t => (
+        {['billetes','movimientos','ajustes','cierre'].map(t => (
           <button key={t} onClick={() => setTab(t)}
             className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors capitalize
               ${tab===t ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}>
-            {t === 'billetes' ? 'Conteo' : t === 'movimientos' ? 'Movimientos' : 'Cierre de caja'}
+            {t === 'billetes' ? 'Conteo' : t === 'movimientos' ? 'Movimientos'
+              : t === 'ajustes' ? `Retiros / Ingresos${ajustes.length ? ` (${ajustes.length})` : ''}` : 'Cierre de caja'}
           </button>
         ))}
       </div>
@@ -301,6 +428,48 @@ export default function Caja() {
               ))}
               {movimientos.length === 0 && (
                 <tr><td colSpan={5} className="text-center py-12 text-gray-300 text-sm">Sin movimientos registrados</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tab === 'ajustes' && (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+          <div className="grid grid-cols-2 border-b border-gray-100">
+            <div className="p-4"><p className="text-xs text-gray-400">Ingresos</p><p className="text-lg font-semibold text-green-600">+{clp(ingresos)}</p></div>
+            <div className="p-4 border-l border-gray-100"><p className="text-xs text-gray-400">Retiros</p><p className="text-lg font-semibold text-red-600">-{clp(retiros)}</p></div>
+          </div>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-100 bg-gray-50">
+                <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Hora</th>
+                <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Tipo</th>
+                <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Motivo</th>
+                <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Usuario</th>
+                <th className="text-right px-4 py-3 text-xs font-medium text-gray-500">Monto</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ajustes.map(a => (
+                <tr key={a.id} className="border-b border-gray-50">
+                  <td className="px-4 py-2.5 text-gray-500 text-xs">
+                    {new Date(a.created_at).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    {a.tipo === 'ingreso'
+                      ? <span className="text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-medium">↓ Ingreso</span>
+                      : <span className="text-xs bg-red-50 text-red-600 px-2 py-0.5 rounded-full font-medium">↑ Retiro</span>}
+                  </td>
+                  <td className="px-4 py-2.5 text-gray-700">{a.motivo}</td>
+                  <td className="px-4 py-2.5 text-gray-500 text-xs">{a.usuario || '—'}</td>
+                  <td className={`px-4 py-2.5 text-right font-medium ${a.tipo === 'ingreso' ? 'text-green-600' : 'text-red-600'}`}>
+                    {a.tipo === 'ingreso' ? '+' : '-'}{clp(a.monto)}
+                  </td>
+                </tr>
+              ))}
+              {ajustes.length === 0 && (
+                <tr><td colSpan={5} className="text-center py-12 text-gray-300 text-sm">Sin retiros ni ingresos en este turno</td></tr>
               )}
             </tbody>
           </table>
