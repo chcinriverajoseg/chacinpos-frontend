@@ -1,15 +1,43 @@
 import { useState, useEffect, useRef } from 'react'
-import { BarChart2, TrendingUp, FileText, RefreshCw, Sparkles, Ban, X, Printer } from 'lucide-react'
+import { BarChart2, TrendingUp, FileText, RefreshCw, Sparkles, Ban, X, Printer, Download, Calendar, Users } from 'lucide-react'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { getConfiguracion } from '../../api/config'
 import { imprimirTicket } from '../../utils/ticket'
+import { exportarReporteExcel } from '../../utils/excel'
 import api from '../../api/axios'
 import { clp, fechaHora } from '../../utils/formato'
 
 const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transf.' }
 const MEDIO_VENTA  = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', mixto: 'Mixto' }
-const INTERVALO_MS = 30000   // actualización automática cada 30 segundos
+const INTERVALO_MS = 30000   // actualización automática cada 30 segundos (solo si el rango incluye hoy)
+const MAX_FILAS    = 300     // filas del historial en pantalla (el Excel lleva todas)
 
 const horaCorta = (d) => d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
+// Fechas en hora de Chile, formato YYYY-MM-DD
+const fechaChile = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(d)
+const sumarDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
+const fechaLarga = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' })
+const diaCorto = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-CL', { day: '2-digit', month: 'short' })
+
+const PRESETS = [
+  { id: 'hoy',    label: 'Hoy' },
+  { id: 'ayer',   label: 'Ayer' },
+  { id: '7d',     label: 'Últimos 7 días' },
+  { id: 'mes',    label: 'Este mes' },
+  { id: 'mesant', label: 'Mes anterior' },
+]
+const rangoPreset = (id) => {
+  const hoy = fechaChile()
+  if (id === 'ayer')   { const a = sumarDias(hoy, -1); return { desde: a, hasta: a } }
+  if (id === '7d')     return { desde: sumarDias(hoy, -6), hasta: hoy }
+  if (id === 'mes')    return { desde: hoy.slice(0, 8) + '01', hasta: hoy }
+  if (id === 'mesant') {
+    const fin = sumarDias(hoy.slice(0, 8) + '01', -1)
+    return { desde: fin.slice(0, 8) + '01', hasta: fin }
+  }
+  return { desde: hoy, hasta: hoy }
+}
 
 // "Foto" de los números para comparar con la próxima actualización
 const foto = (resumen, porMedio, ventas) => ({
@@ -21,12 +49,14 @@ const foto = (resumen, porMedio, ventas) => ({
 })
 
 export default function Reportes() {
-  const [resumen, setResumen]           = useState(null)
+  const [preset, setPreset]             = useState('hoy')
+  const [rango, setRango]               = useState(rangoPreset('hoy'))
+  const [reporte, setReporte]           = useState(null)
   const [ventas, setVentas]             = useState([])
-  const [topProductos, setTopProductos] = useState([])
-  const [porMedio, setPorMedio]         = useState(null)
+  const [recortado, setRecortado]       = useState(false)
   const [cargando, setCargando]         = useState(true)    // primera carga
   const [actualizando, setActualizando] = useState(false)   // recargas posteriores
+  const [exportando, setExportando]     = useState(false)
   const [ultimaAct, setUltimaAct]       = useState(null)
   const [cambios, setCambios]           = useState(null)    // qué cambió desde la actualización anterior
   const [aviso, setAviso]               = useState('')
@@ -37,6 +67,10 @@ export default function Reportes() {
   const anterior     = useRef(null)
   const ultimaActRef = useRef(null)
   const ocupado      = useRef(false)
+  const rangoRef     = useRef(rango)
+
+  const incluyeHoy = rango.hasta >= fechaChile()
+  const unSoloDia  = rango.desde === rango.hasta
 
   const mostrarAviso = (texto, ms = 3000) => {
     setAviso(texto)
@@ -47,17 +81,18 @@ export default function Reportes() {
     if (ocupado.current) return
     ocupado.current = true
     setActualizando(true)
+    const r = rangoRef.current
     try {
       const [reporteRes, ventasRes] = await Promise.all([
-        api.get('/ventas/reporte'),
-        api.get('/ventas', { params: { fecha: 'hoy' } }),
+        api.get('/ventas/reporte', { params: r }),
+        api.get('/ventas', { params: r }),
       ])
-      const nResumen  = reporteRes.data.resumen
-      const nPorMedio = reporteRes.data.por_medio || null
-      const nVentas   = ventasRes.data.ventas || []
+      if (rangoRef.current !== r) return     // cambiaron el rango mientras cargaba
+      const nReporte = reporteRes.data
+      const nVentas  = ventasRes.data.ventas || []
 
-      // Comparar con la actualización anterior
-      const nueva = foto(nResumen, nPorMedio, nVentas)
+      // Comparar con la actualización anterior (mismo rango)
+      const nueva = foto(nReporte.resumen, nReporte.por_medio, nVentas)
       const prev  = anterior.current
       if (prev) {
         const nuevas = nVentas.filter(v => !prev.ids.has(v.id))
@@ -77,20 +112,55 @@ export default function Reportes() {
       }
       anterior.current = nueva
 
-      setResumen(nResumen)
-      setPorMedio(nPorMedio)
-      setTopProductos(reporteRes.data.top_productos || [])
+      setReporte(nReporte)
       setVentas(nVentas)
+      setRecortado(Boolean(ventasRes.data.recortado))
       const ahora = new Date()
       setUltimaAct(ahora)
       ultimaActRef.current = ahora
     } catch (err) {
       console.error('Error cargando reportes:', err)
-      mostrarAviso('No se pudo actualizar. Revisa tu conexión.', 4000)
+      mostrarAviso(err.response?.data?.error || 'No se pudo actualizar. Revisa tu conexión.', 4000)
     } finally {
       setCargando(false)
       setActualizando(false)
       ocupado.current = false
+    }
+  }
+
+  const cambiarRango = (nuevo, id = 'custom') => {
+    if (!nuevo.desde || !nuevo.hasta) return
+    const r = nuevo.desde > nuevo.hasta ? { desde: nuevo.hasta, hasta: nuevo.desde } : nuevo
+    setPreset(id)
+    setRango(r)
+  }
+
+  // Al cambiar el rango: recargar y reiniciar la comparación de "ventas nuevas"
+  useEffect(() => {
+    rangoRef.current = rango
+    anterior.current = null
+    setCambios(null)
+    ocupado.current = false
+    cargarDatos()
+    if (!incluyeHoy) return
+    const id = setInterval(() => cargarDatos(), INTERVALO_MS)
+    return () => clearInterval(id)
+  }, [rango])
+
+  const exportar = async () => {
+    setExportando(true)
+    try {
+      const cfg = await getConfiguracion().catch(() => ({ data: {} }))
+      await exportarReporteExcel({
+        negocio: cfg.data?.configuracion?.nombre_negocio || 'ChacinPOS',
+        reporte, ventas,
+      })
+      if (recortado) mostrarAviso('El Excel incluye las primeras 5.000 ventas. Elige un rango más corto para ver todas.', 6000)
+    } catch (err) {
+      console.error('Error exportando:', err)
+      mostrarAviso('No se pudo generar el Excel', 4000)
+    } finally {
+      setExportando(false)
     }
   }
 
@@ -141,43 +211,83 @@ export default function Reportes() {
     }
   }
 
-  useEffect(() => {
-    cargarDatos()
-    const id = setInterval(() => cargarDatos(), INTERVALO_MS)
-    return () => clearInterval(id)
-  }, [])
-
   if (cargando) return (
     <div className="flex items-center justify-center h-full">
       <div className="w-8 h-8 border-4 border-green-600 border-t-transparent rounded-full animate-spin"/>
     </div>
   )
 
+  const resumen       = reporte?.resumen
+  const porMedio      = reporte?.por_medio || null
+  const topProductos  = (reporte?.top_productos || []).slice(0, 10)
+  const porDia        = reporte?.por_dia || []
+  const porCajero     = reporte?.por_cajero || []
   const totalVentas   = parseFloat(resumen?.total || 0)
   const totalNeto     = parseFloat(resumen?.neto || 0)
-  const totalIva      = totalVentas - totalNeto
+  const totalIva      = parseFloat(resumen?.iva || 0)
   const transacciones = parseInt(resumen?.transacciones || 0)
+  const descuentos    = parseFloat(resumen?.descuentos || 0)
+  const promedio      = transacciones ? totalVentas / transacciones : 0
+  const anuladas      = reporte?.anuladas || { cantidad: 0, total: 0 }
+  const titulo = unSoloDia
+    ? (rango.desde === fechaChile() ? 'Reportes de hoy' : `Reportes del ${fechaLarga(rango.desde)}`)
+    : `Reportes del ${fechaLarga(rango.desde)} al ${fechaLarga(rango.hasta)}`
+
+  // Días del rango, con $0 en los días sin ventas (para el gráfico)
+  const datosGrafico = []
+  if (!unSoloDia) {
+    const mapa = new Map(porDia.map(d => [d.fecha, d]))
+    for (let f = rango.desde; f <= rango.hasta && datosGrafico.length < 370; f = sumarDias(f, 1)) {
+      datosGrafico.push({ fecha: f, dia: diaCorto(f), total: Number(mapa.get(f)?.total || 0), transacciones: mapa.get(f)?.transacciones || 0 })
+    }
+  }
 
   const Delta = ({ valor }) => valor > 0
     ? <span className="ml-2 align-middle text-xs font-medium text-green-700 bg-green-50 px-1.5 py-0.5 rounded">+{clp(valor)}</span>
     : null
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+    <div className="p-6 max-w-6xl mx-auto space-y-6">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-lg font-semibold text-gray-900">Reportes del día</h1>
+          <h1 className="text-lg font-semibold text-gray-900">{titulo}</h1>
           <p className="text-xs text-gray-400">
-            {ultimaAct ? `Actualizado a las ${horaCorta(ultimaAct)} · ` : ''}se actualiza solo cada 30 segundos
+            {ultimaAct ? `Actualizado a las ${horaCorta(ultimaAct)}` : ''}
+            {incluyeHoy ? ' · se actualiza solo cada 30 segundos' : ''}
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          {aviso && <span className="text-xs text-gray-500">{aviso}</span>}
+        <div className="flex items-center gap-2 flex-wrap">
+          {aviso && <span className="text-xs text-gray-500 max-w-xs">{aviso}</span>}
+          <button onClick={exportar} disabled={exportando || !reporte}
+            className="flex items-center gap-2 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium disabled:opacity-60">
+            <Download size={14}/>{exportando ? 'Generando…' : 'Exportar a Excel'}
+          </button>
           <button onClick={() => cargarDatos({ manual: true })} disabled={actualizando}
             className="flex items-center gap-2 px-3 py-1.5 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-60">
             <RefreshCw size={14} className={actualizando ? 'animate-spin' : ''}/>
             {actualizando ? 'Actualizando…' : 'Actualizar'}
           </button>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-3 flex items-center gap-2 flex-wrap">
+        <Calendar size={15} className="text-gray-400 ml-1"/>
+        {PRESETS.map(p => (
+          <button key={p.id} onClick={() => cambiarRango(rangoPreset(p.id), p.id)}
+            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors
+              ${preset === p.id ? 'bg-green-600 text-white' : 'bg-gray-50 border border-gray-200 text-gray-600 hover:border-green-300'}`}>
+            {p.label}
+          </button>
+        ))}
+        <div className="flex items-center gap-1.5 ml-auto text-xs text-gray-500">
+          <span>Desde</span>
+          <input type="date" value={rango.desde} max={fechaChile()}
+            onChange={e => cambiarRango({ ...rango, desde: e.target.value })}
+            className="px-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-green-200"/>
+          <span>hasta</span>
+          <input type="date" value={rango.hasta} max={fechaChile()}
+            onChange={e => cambiarRango({ ...rango, hasta: e.target.value })}
+            className="px-2 py-1 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-green-200"/>
         </div>
       </div>
 
@@ -205,7 +315,8 @@ export default function Reportes() {
           { label:'Total ventas',   value: clp(totalVentas),  icon: TrendingUp, color:'text-green-600',  bg:'bg-green-50', delta: cambios?.total },
           { label:'Neto (sin IVA)', value: clp(totalNeto),    icon: BarChart2,  color:'text-blue-600',   bg:'bg-blue-50'   },
           { label:'IVA 19%',        value: clp(totalIva),     icon: FileText,   color:'text-purple-600', bg:'bg-purple-50' },
-          { label:'Transacciones',  value: transacciones,     icon: TrendingUp, color:'text-green-600',  bg:'bg-green-50'  },
+          { label:'Transacciones',  value: transacciones,     icon: TrendingUp, color:'text-green-600',  bg:'bg-green-50',
+            sub: transacciones ? `Promedio ${clp(promedio)} por venta` : '' },
         ].map(s => (
           <div key={s.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <div className={`w-8 h-8 ${s.bg} rounded-lg flex items-center justify-center mb-2`}>
@@ -213,12 +324,13 @@ export default function Reportes() {
             </div>
             <p className="text-xs text-gray-400">{s.label}</p>
             <p className={`text-xl font-bold mt-0.5 ${s.color}`}>{s.value}<Delta valor={s.delta}/></p>
+            {s.sub && <p className="text-xs text-gray-400 mt-0.5">{s.sub}</p>}
           </div>
         ))}
       </div>
 
       {porMedio && (
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           {['efectivo', 'tarjeta', 'transferencia'].map(m => (
             <div key={m} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
               <p className="text-xs text-gray-400">{m === 'transferencia' ? 'Transferencia' : NOMBRE_MEDIO[m]}</p>
@@ -227,23 +339,50 @@ export default function Reportes() {
               </p>
             </div>
           ))}
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+            <p className="text-xs text-gray-400">Descuentos dados</p>
+            <p className="text-lg font-semibold text-amber-700 mt-0.5">{clp(descuentos)}</p>
+          </div>
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+            <p className="text-xs text-gray-400">Ventas anuladas</p>
+            <p className="text-lg font-semibold text-red-600 mt-0.5">{anuladas.cantidad} · {clp(anuladas.total)}</p>
+          </div>
+        </div>
+      )}
+
+      {!unSoloDia && (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+          <h2 className="text-sm font-semibold text-gray-700 mb-3">Ventas por día</h2>
+          <div style={{ width: '100%', height: 240 }}>
+            <ResponsiveContainer>
+              <BarChart data={datosGrafico} margin={{ top: 5, right: 10, left: 10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0"/>
+                <XAxis dataKey="dia" tick={{ fontSize: 11, fill: '#9ca3af' }} interval="preserveStartEnd" tickLine={false} axisLine={false}/>
+                <YAxis tick={{ fontSize: 11, fill: '#9ca3af' }} tickLine={false} axisLine={false} width={70}
+                  tickFormatter={v => v >= 1000000 ? `$${(v / 1000000).toFixed(1)}M` : v >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`}/>
+                <Tooltip formatter={(v) => [clp(v), 'Ventas']}
+                  labelFormatter={(_, p) => p?.[0] ? `${fechaLarga(p[0].payload.fecha)} · ${p[0].payload.transacciones} ventas` : ''}/>
+                <Bar dataKey="total" fill="#16a34a" radius={[4, 4, 0, 0]}/>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       )}
 
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b border-gray-100 flex justify-between items-center">
-            <h2 className="text-sm font-semibold text-gray-700">Historial de ventas de hoy</h2>
+            <h2 className="text-sm font-semibold text-gray-700">Historial de ventas</h2>
             <span className="text-xs text-gray-400">
               {ventas.filter(v => !v.anulada).length} ventas
               {ventas.some(v => v.anulada) ? ` · ${ventas.filter(v => v.anulada).length} anuladas` : ''}
             </span>
           </div>
           {ventas.length === 0 ? (
-            <div className="py-12 text-center text-gray-300 text-sm">Sin ventas hoy todavía</div>
+            <div className="py-12 text-center text-gray-300 text-sm">Sin ventas en este período</div>
           ) : (
-            <div className="divide-y divide-gray-50 max-h-96 overflow-y-auto">
-              {ventas.map(v => {
+            <div className="divide-y divide-gray-50 max-h-[32rem] overflow-y-auto">
+              {ventas.slice(0, MAX_FILAS).map(v => {
                 const esNueva = cambios?.nuevasIds?.has(v.id)
                 const pagos = Array.isArray(v.pagos) ? v.pagos : []
                 return (
@@ -298,37 +437,60 @@ export default function Reportes() {
                   </div>
                 )
               })}
+              {ventas.length > MAX_FILAS && (
+                <p className="px-4 py-3 text-xs text-gray-400 text-center">
+                  Se muestran las {MAX_FILAS} más recientes de {ventas.length}. Exporta a Excel para ver todas.
+                </p>
+              )}
             </div>
           )}
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-          <h2 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-            <TrendingUp size={15} className="text-green-600"/> Productos más vendidos hoy
-          </h2>
-          {topProductos.length === 0 ? (
-            <p className="text-sm text-gray-300">Sin ventas hoy todavía</p>
-          ) : (
-            <div className="space-y-3">
-              {topProductos.map((p, i) => {
-                const cant = parseFloat(p.vendido)
-                const unidad = p.tipo === 'kilo' ? 'kg' : p.tipo === 'peso' ? 'g' : 'uds'
-                return (
-                  <div key={p.nombre} className="flex items-center gap-3">
-                    <span className="text-xs font-bold text-gray-300 w-4">{i+1}</span>
-                    <div className="flex-1 bg-gray-100 rounded-full h-1.5 overflow-hidden">
-                      <div className="bg-green-500 h-full rounded-full"
-                        style={{ width: `${(cant / parseFloat(topProductos[0]?.vendido || 1)) * 100}%` }}/>
+        <div className="space-y-6">
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+            <h2 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+              <TrendingUp size={15} className="text-green-600"/> Productos más vendidos
+            </h2>
+            {topProductos.length === 0 ? (
+              <p className="text-sm text-gray-300">Sin ventas en este período</p>
+            ) : (
+              <div className="space-y-3">
+                {topProductos.map((p, i) => {
+                  const cant = parseFloat(p.vendido)
+                  const unidad = p.tipo === 'kilo' ? 'kg' : p.tipo === 'peso' ? 'g' : 'uds'
+                  return (
+                    <div key={p.nombre} className="flex items-center gap-3">
+                      <span className="text-xs font-bold text-gray-300 w-4">{i+1}</span>
+                      <span className="text-sm text-gray-700 flex-1 truncate">{p.nombre}</span>
+                      <span className="text-xs text-gray-400">
+                        {cant.toLocaleString('es-CL', { maximumFractionDigits: 3 })} {unidad}
+                      </span>
+                      <span className="text-xs font-semibold text-gray-700 w-20 text-right">{clp(p.total)}</span>
                     </div>
-                    <span className="text-sm text-gray-700 flex-1 truncate">{p.nombre}</span>
-                    <span className="text-xs font-semibold text-gray-500">
-                      {cant.toLocaleString('es-CL', { maximumFractionDigits: 3 })} {unidad}
-                    </span>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+            <h2 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+              <Users size={15} className="text-green-600"/> Ventas por cajero
+            </h2>
+            {porCajero.length === 0 ? (
+              <p className="text-sm text-gray-300">Sin ventas en este período</p>
+            ) : (
+              <div className="space-y-2">
+                {porCajero.map(c => (
+                  <div key={c.cajero} className="flex items-center justify-between text-sm">
+                    <span className="text-gray-700">{c.cajero}</span>
+                    <span className="text-xs text-gray-400">{c.transacciones} ventas</span>
+                    <span className="font-semibold text-gray-800 w-24 text-right">{clp(c.total)}</span>
                   </div>
-                )
-              })}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
