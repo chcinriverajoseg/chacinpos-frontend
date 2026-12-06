@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { Plus, Search, Edit2, Trash2, AlertTriangle, Package } from 'lucide-react'
+import { Plus, Search, Edit2, Trash2, AlertTriangle, Package, FileSpreadsheet } from 'lucide-react'
+import ModalImportar from './ModalImportar'
 import { getProductos, crearProducto, actualizarProducto, eliminarProducto } from '../../api/productos'
 import { clp, estadoStock, contarAlertasStock } from '../../utils/formato'
 
@@ -13,6 +14,7 @@ export default function Inventario() {
   const [modal, setModal]         = useState(false)
   const [form, setForm]           = useState(PROD_VACIO)
   const [editId, setEditId]       = useState(null)
+  const [importar, setImportar]   = useState(false)
 
   useEffect(() => { cargarProductos() }, [])
 
@@ -24,7 +26,7 @@ export default function Inventario() {
 
   const prods = productos.filter(p =>
     p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-    p.codigo.includes(busqueda) ||
+    String(p.codigo || '').includes(busqueda) ||
     p.categoria.toLowerCase().includes(busqueda.toLowerCase())
   )
 
@@ -89,6 +91,10 @@ export default function Inventario() {
             className="w-full px-3 py-2 pl-9 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"
             placeholder="Buscar producto, código o categoría..."/>
         </div>
+        <button onClick={() => setImportar(true)}
+          className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:bg-gray-50 text-gray-700 font-medium rounded-lg text-sm transition-colors">
+          <FileSpreadsheet size={16}/> Importar Excel
+        </button>
         <button onClick={abrirNuevo}
           className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg text-sm transition-colors">
           <Plus size={16}/> Nuevo producto
@@ -233,6 +239,11 @@ export default function Inventario() {
             </div>
           </div>
         </div>
+      )}
+      {importar && (
+        <ModalImportar productos={productos}
+          onClose={() => setImportar(false)}
+          onImportado={cargarProductos} />
       )}
     </div>
   )
