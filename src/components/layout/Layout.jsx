@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { ShoppingCart, Package, DollarSign, BarChart2, Settings, LogOut, Menu, Bell, AlertTriangle, Users, LayoutDashboard, ShoppingBag, FileText, Building2, UserCog } from 'lucide-react'
+import { ShoppingCart, Package, DollarSign, BarChart2, Settings, LogOut, Menu, Bell, AlertTriangle, Users, LayoutDashboard, ShoppingBag, FileText, Building2, UserCog, KeyRound } from 'lucide-react'
 import { useStore } from '../../store/useStore'
 import { getProductos } from '../../api/productos'
 import { contarAlertasStock } from '../../utils/formato'
 import { getConfiguracion } from '../../api/config'
 import { puedeVer } from '../../utils/permisos'
 import AvisoActualizacion from './AvisoActualizacion'
+import ModalCambiarClave from './ModalCambiarClave'
 
 
 const NAV = [
@@ -25,7 +26,9 @@ const NAV = [
 ]
 
 export default function Layout() {
-  const { sidebarOpen, toggleSidebar, user, logout, negocio, cajaAbierta, setNegocio } = useStore()
+  const { sidebarOpen, toggleSidebar, user, logout, negocio, cajaAbierta, setNegocio, setUser, token } = useStore()
+  const [modalClave, setModalClave] = useState(false)
+  const claveObligatoria = Boolean(user?.debe_cambiar_clave)
   const navigate = useNavigate()
   const location = useLocation()
   const [alertas, setAlertas] = useState(0)
@@ -117,6 +120,10 @@ export default function Layout() {
                 <p className="text-xs font-medium text-gray-900 truncate">{user?.nombre || 'Usuario'}</p>
                 <p className="text-xs text-gray-400">{user?.rol || 'Cajero'}</p>
               </div>
+              <button onClick={() => setModalClave(true)} title="Cambiar contraseña"
+                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors">
+                <KeyRound size={15} />
+              </button>
               <button onClick={handleLogout} className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-600 transition-colors">
                 <LogOut size={15} />
               </button>
@@ -128,6 +135,12 @@ export default function Layout() {
           )}
         </div>
       </aside>
+
+      {(modalClave || claveObligatoria) && (
+        <ModalCambiarClave obligatorio={claveObligatoria}
+          onCambiada={() => setUser({ ...user, debe_cambiar_clave: false }, token)}
+          onClose={() => setModalClave(false)} />
+      )}
 
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-hidden">

@@ -13,7 +13,7 @@ export default function Usuarios() {
   const [modalPass, setModalPass] = useState(false)
   const [form, setForm]           = useState(FORM_VACIO)
   const [editId, setEditId]       = useState(null)
-  const [passForm, setPassForm]   = useState({ id: null, password: '' })
+  const [passForm, setPassForm]   = useState({ id: null, password: '', nombre: '', temporal: null })
   const [cargando, setCargando]   = useState(true)
   const [sucursales, setSucursales] = useState([])
 
@@ -61,14 +61,17 @@ export default function Usuarios() {
     }
   }
 
-  const cambiarPassword = async () => {
-    if (!passForm.password || passForm.password.length < 6) return alert('Mínimo 6 caracteres')
+  // Con contraseña escrita: se usa esa. Sin escribir nada: el sistema genera una temporal.
+  // En ambos casos el usuario deberá cambiarla al entrar.
+  const cambiarPassword = async (generar = false) => {
+    if (!generar && (!passForm.password || passForm.password.length < 6)) return alert('Mínimo 6 caracteres')
     try {
-      await api.put(`/usuarios/${passForm.id}/password`, { password: passForm.password })
-      setModalPass(false)
-      alert('Contraseña actualizada')
+      const { data } = await api.put(`/usuarios/${passForm.id}/password`,
+        generar ? { temporal: true } : { password: passForm.password, temporal: true })
+      if (data.password_temporal) setPassForm(f => ({ ...f, temporal: data.password_temporal }))
+      else { setModalPass(false); alert('Contraseña actualizada. Deberá cambiarla al entrar.') }
     } catch (err) {
-      alert('Error al cambiar contraseña')
+      alert(err.response?.data?.error || 'Error al cambiar contraseña')
     }
   }
 
@@ -160,7 +163,7 @@ export default function Usuarios() {
                         className="p-1.5 rounded-lg hover:bg-blue-50 text-blue-500 transition-colors">
                         <Edit2 size={14}/>
                       </button>
-                      <button onClick={() => { setPassForm({ id: u.id, password: '' }); setModalPass(true) }} title="Cambiar contraseña"
+                      <button onClick={() => { setPassForm({ id: u.id, password: '', nombre: u.nombre, temporal: null }); setModalPass(true) }} title="Cambiar contraseña"
                         className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-500 transition-colors">
                         <Key size={14}/>
                       </button>
@@ -242,7 +245,23 @@ export default function Usuarios() {
       {modalPass && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl p-6">
-            <h2 className="text-base font-semibold text-gray-900 mb-5">Cambiar contraseña</h2>
+            <h2 className="text-base font-semibold text-gray-900">Restablecer contraseña</h2>
+            <p className="text-xs text-gray-500 mb-4">{passForm.nombre} · deberá crear una nueva al entrar</p>
+            {passForm.temporal ? (
+              <div className="space-y-3">
+                <p className="text-sm text-gray-600">Entrégale esta contraseña temporal:</p>
+                <p className="text-2xl font-mono font-bold tracking-widest text-center bg-gray-50 border border-gray-200 rounded-lg py-3 select-all">{passForm.temporal}</p>
+                <button onClick={() => navigator.clipboard?.writeText(passForm.temporal)}
+                  className="w-full px-4 py-2 border border-gray-200 rounded-lg text-sm text-gray-700 hover:bg-gray-50">Copiar</button>
+                <button onClick={() => setModalPass(false)}
+                  className="w-full bg-green-600 hover:bg-green-700 text-white font-medium px-4 py-2 rounded-lg text-sm">Listo</button>
+              </div>
+            ) : <>
+            <button onClick={() => cambiarPassword(true)}
+              className="w-full mb-4 bg-green-600 hover:bg-green-700 text-white font-medium px-4 py-2 rounded-lg text-sm">
+              Generar contraseña temporal
+            </button>
+            <p className="text-xs text-gray-400 text-center mb-3">o escríbela tú</p>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">Nueva contraseña *</label>
               <input type="password" value={passForm.password}
@@ -255,11 +274,12 @@ export default function Usuarios() {
                 className="flex-1 flex items-center justify-center px-4 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50">
                 Cancelar
               </button>
-              <button onClick={cambiarPassword}
-                className="flex-1 bg-green-600 hover:bg-green-700 text-white font-medium px-4 py-2 rounded-lg text-sm transition-colors">
-                Cambiar
+              <button onClick={() => cambiarPassword(false)}
+                className="flex-1 border border-green-600 text-green-700 hover:bg-green-50 font-medium px-4 py-2 rounded-lg text-sm transition-colors">
+                Guardar
               </button>
             </div>
+            </>}
           </div>
         </div>
       )}
