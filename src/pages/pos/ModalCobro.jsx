@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import { X, FileText, Building2, Check, Banknote, CreditCard, ArrowLeftRight, Layers } from 'lucide-react'
+import { X, FileText, Building2, Check, Banknote, CreditCard, ArrowLeftRight, Layers, Printer } from 'lucide-react'
 import { useStore, useCajaStore } from '../../store/useStore'
 import { clp, calcIVA, calcNeto, desgloseVuelto, labelDenom, totalItem } from '../../utils/formato'
 import api from '../../api/axios'
 import { getConfiguracion } from '../../api/config'
+import { imprimirTicket, anchoTicket, setAnchoTicket, impresionAuto, setImpresionAuto } from '../../utils/ticket'
 
 const BILLETES_RAPIDOS = [50000, 20000, 10000, 5000, 2000, 1000, 500]
 
@@ -16,7 +17,7 @@ const MEDIOS_PAGO = [
 const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' }
 
 export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, onClose, onConfirm }) {
-  const { negocio } = useStore()
+  const { negocio, user } = useStore()
   const { registrarPago, folioActual } = useCajaStore()
 
   const [tipoDoc, setTipoDoc]             = useState('boleta')
@@ -35,6 +36,8 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
   const [montoTransf, setMontoTransf]     = useState('')
   const [pagosVenta, setPagosVenta]       = useState([])
   const [itemsVenta, setItemsVenta]       = useState([])   // líneas calculadas por el servidor
+  const [ancho, setAncho]                 = useState(anchoTicket())
+  const [auto, setAuto]                   = useState(impresionAuto())
 
   // Datos reales del negocio (Configuración) para el comprobante
   useEffect(() => {
@@ -51,6 +54,18 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
     telefono:  config?.telefono       || negocio?.telefono  || '',
     mensaje:   config?.mensaje_boleta || 'Gracias por su compra',
   }
+
+  const imprimir = (venta = ventaData, items = itemsVenta, pagos = pagosVenta) => {
+    imprimirTicket({
+      negocio: datosNegocio,
+      venta: { ...venta, cajero: user?.nombre },
+      items: items.length > 0 ? items : carro.map(i => ({ ...i, total: totalItem(i) })),
+      pagos,
+      ancho,
+    })
+  }
+  const cambiarAncho = (mm) => { setAncho(mm); setAnchoTicket(mm) }
+  const cambiarAuto  = (v)  => { setAuto(v); setImpresionAuto(v) }
 
   const iva      = calcIVA(subtotal)
   const neto     = calcNeto(subtotal)
@@ -120,8 +135,10 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
       setPagosVenta(res.data.pagos || [])
       setItemsVenta(res.data.items || [])
 
-      setVentaData({ ...res.data.venta, folio: res.data.folio })
+      const ventaNueva = { ...res.data.venta, folio: res.data.folio }
+      setVentaData(ventaNueva)
       setPaso('documento')
+      if (impresionAuto()) imprimir(ventaNueva, res.data.items || [], res.data.pagos || [])
     } catch (err) {
       console.error('Error registrando venta:', err)
       alert(err.response?.data?.error || 'Error al registrar la venta. Intenta de nuevo.')
@@ -228,7 +245,26 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
             )}
           </div>
 
-          <div className="px-6 pb-6">
+          <div className="px-6 pb-6 space-y-3">
+            <div className="flex items-center justify-between gap-2 text-xs text-gray-500">
+              <div className="flex items-center gap-1">
+                <span>Papel:</span>
+                {[58, 80].map(mm => (
+                  <button key={mm} onClick={() => cambiarAncho(mm)}
+                    className={`px-2 py-0.5 rounded border ${ancho === mm ? 'border-green-500 bg-green-50 text-green-800' : 'border-gray-200'}`}>
+                    {mm} mm
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={auto} onChange={e => cambiarAuto(e.target.checked)} className="accent-green-600"/>
+                Imprimir siempre al cobrar
+              </label>
+            </div>
+            <button onClick={() => imprimir()}
+              className="w-full border border-gray-300 hover:bg-gray-50 text-gray-800 font-medium px-4 py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2">
+              <Printer size={16} /> Imprimir ticket
+            </button>
             <button onClick={onConfirm} className="w-full bg-green-600 hover:bg-green-700 text-white font-medium px-4 py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2">
               <Check size={16} /> Listo — nueva venta
             </button>

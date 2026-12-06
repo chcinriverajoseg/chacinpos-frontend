@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
-import { BarChart2, TrendingUp, FileText, RefreshCw, Sparkles, Ban, X } from 'lucide-react'
+import { BarChart2, TrendingUp, FileText, RefreshCw, Sparkles, Ban, X, Printer } from 'lucide-react'
+import { getConfiguracion } from '../../api/config'
+import { imprimirTicket } from '../../utils/ticket'
 import api from '../../api/axios'
 import { clp, fechaHora } from '../../utils/formato'
 
@@ -89,6 +91,29 @@ export default function Reportes() {
       setCargando(false)
       setActualizando(false)
       ocupado.current = false
+    }
+  }
+
+  // Reimprimir el ticket de una venta (sale marcado como COPIA)
+  const reimprimir = async (v) => {
+    try {
+      const [ventaRes, cfgRes] = await Promise.all([
+        api.get(`/ventas/${v.id}`),
+        getConfiguracion().catch(() => ({ data: {} })),
+      ])
+      const c = cfgRes.data?.configuracion || {}
+      imprimirTicket({
+        negocio: {
+          nombre: c.nombre_negocio, rut: c.rut, giro: c.giro, direccion: c.direccion,
+          telefono: c.telefono, mensaje: c.mensaje_boleta,
+        },
+        venta: { ...ventaRes.data.venta, cajero: v.cajero },
+        items: ventaRes.data.items || [],
+        pagos: ventaRes.data.pagos || [],
+        copia: true,
+      })
+    } catch (err) {
+      mostrarAviso(err.response?.data?.error || 'No se pudo cargar la venta para imprimir', 4000)
     }
   }
 
@@ -257,12 +282,18 @@ export default function Reportes() {
                       <p className="text-xs text-gray-400 capitalize">
                         {v.tipo}{v.medio_pago ? ` · ${MEDIO_VENTA[v.medio_pago] || v.medio_pago}` : ''}
                       </p>
-                      {!v.anulada && (
-                        <button onClick={() => abrirAnular(v)}
-                          className="mt-1 inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-700 hover:underline">
-                          <Ban size={12}/> Anular
+                      <div className="mt-1 flex items-center justify-end gap-3">
+                        <button onClick={() => reimprimir(v)}
+                          className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 hover:underline">
+                          <Printer size={12}/> Imprimir
                         </button>
-                      )}
+                        {!v.anulada && (
+                          <button onClick={() => abrirAnular(v)}
+                            className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-700 hover:underline">
+                            <Ban size={12}/> Anular
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )
