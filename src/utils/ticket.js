@@ -103,6 +103,12 @@ export function imprimirTicket(datos) {
   doc.close()
   const lanzar = () => {
     try {
+      // Alto exacto del ticket: así "Guardar como PDF" no usa hoja carta
+      const alto = Math.ceil(doc.body.scrollHeight * 25.4 / 96) + 2   // px → mm
+      const ancho = datos.ancho || anchoTicket()
+      const estilo = doc.createElement('style')
+      estilo.textContent = `@page { size: ${ancho}mm ${alto}mm; margin: 0; }`
+      doc.head.appendChild(estilo)
       iframe.contentWindow.focus()
       iframe.contentWindow.print()
     } finally {
