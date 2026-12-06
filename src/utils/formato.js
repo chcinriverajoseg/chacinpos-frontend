@@ -28,13 +28,38 @@ export const precioLabel = (producto) => {
   return clp(producto.precio)
 }
 
+// Total de la línea SIN descuento (el servidor hace el mismo cálculo)
 export const totalItem = (item) => {
-  if (item.tipo === 'kilo') return item.precio * item.cantidad
   if (item.tipo === 'peso') return Math.round(item.precio * (item.cantidad / 100))
-  return item.precio * item.cantidad
+  return Math.round(item.precio * item.cantidad)
 }
 
 export const subtotalCarro = (carro) => carro.reduce((s, i) => s + totalItem(i), 0)
+
+// ── Descuentos ── { tipo: 'porcentaje' | 'monto', valor }
+export const montoDescuento = (base, desc) => {
+  const valor = Number(desc?.valor) || 0
+  if (!desc || valor <= 0 || base <= 0) return 0
+  if (desc.tipo === 'porcentaje') return Math.min(base, Math.round(base * Math.min(valor, 100) / 100))
+  return Math.min(base, Math.round(valor))
+}
+
+export const textoDescuento = (desc) =>
+  !desc || !(Number(desc.valor) > 0) ? '' : desc.tipo === 'porcentaje' ? `-${desc.valor}%` : `-${clp(desc.valor)}`
+
+// Totales del carro con descuentos por producto y descuento general
+export const resumenCarro = (carro, descuentoTotal) => {
+  const lineas = carro.map(i => {
+    const bruto = totalItem(i)
+    const descuento = montoDescuento(bruto, i.descuento)
+    return { ...i, bruto, descuento, neto: bruto - descuento }
+  })
+  const bruto       = lineas.reduce((s, l) => s + l.bruto, 0)
+  const descLineas  = lineas.reduce((s, l) => s + l.descuento, 0)
+  const base        = bruto - descLineas
+  const descGeneral = montoDescuento(base, descuentoTotal)
+  return { lineas, bruto, descLineas, descGeneral, descuento: descLineas + descGeneral, total: base - descGeneral }
+}
 
 // Estado del stock de un producto. Acepta stock_min (backend) o stockMin.
 export const estadoStock = (producto) => {

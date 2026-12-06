@@ -9,7 +9,7 @@ export const useStore = create(
       user: null,
       token: null,
       setUser: (user, token) => set({ user, token }),
-      logout: () => set({ user: null, token: null, carro: [] }),
+      logout: () => set({ user: null, token: null, carro: [], descuentoTotal: null }),
 
       // Carro
       carro: [],
@@ -27,7 +27,11 @@ export const useStore = create(
         set({ carro: get().carro.map(i => i.id === id ? { ...i, cantidad } : i) })
       },
       eliminarDelCarro: (id) => set({ carro: get().carro.filter(i => i.id !== id) }),
-      limpiarCarro: () => set({ carro: [] }),
+      limpiarCarro: () => set({ carro: [], descuentoTotal: null }),
+      // Descuentos: { tipo: 'porcentaje' | 'monto', valor } o null para quitarlo
+      setDescuentoItem: (id, descuento) => set({ carro: get().carro.map(i => i.id === id ? { ...i, descuento } : i) }),
+      descuentoTotal: null,
+      setDescuentoTotal: (descuentoTotal) => set({ descuentoTotal }),
 
       // Caja
       cajaAbierta: false,

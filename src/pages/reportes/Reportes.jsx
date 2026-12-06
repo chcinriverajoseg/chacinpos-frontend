@@ -240,6 +240,11 @@ export default function Reportes() {
                           {v.motivo_anulacion ? ` · "${v.motivo_anulacion}"` : ''}
                         </p>
                       )}
+                      {Number(v.descuento) > 0 && (
+                        <p className="text-xs text-amber-700 mt-1">
+                          Descuento -{clp(v.descuento)}{v.subtotal ? ` (de ${clp(v.subtotal)})` : ''}
+                        </p>
+                      )}
                       {pagos.length > 0 && (
                         <p className="text-xs text-gray-500 mt-1">
                           {pagos.map(p => `${NOMBRE_MEDIO[p.medio] || p.medio} ${clp(p.monto)}`).join(' · ')}

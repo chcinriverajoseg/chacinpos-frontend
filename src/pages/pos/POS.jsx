@@ -1,19 +1,22 @@
 import { useState, useEffect, useRef } from 'react'
-import { Search, Plus, Minus, Trash2, CreditCard, X, ShoppingCart, Barcode } from 'lucide-react'
+import { Search, Plus, Minus, Trash2, CreditCard, X, ShoppingCart, Barcode, Tag } from 'lucide-react'
 import { useStore } from '../../store/useStore'
-import { clp, totalItem, subtotalCarro, calcIVA, calcNeto, precioLabel, estadoStock } from '../../utils/formato'
+import { clp, calcIVA, calcNeto, precioLabel, estadoStock, resumenCarro, textoDescuento } from '../../utils/formato'
 import ModalCobro from './ModalCobro'
+import ModalDescuento from './ModalDescuento'
 import { getProductos } from '../../api/productos'
 
 const CATEGORIAS = ['Todos', 'Panaderia', 'Lacteos', 'Carniceria', 'Abarrotes', 'Bebidas', 'Verduras', 'Limpieza', 'otros']
 
 export default function POS() {
-  const { carro, agregarProducto, cambiarCantidad, eliminarDelCarro, limpiarCarro, cajaAbierta } = useStore()
+  const { carro, agregarProducto, cambiarCantidad, eliminarDelCarro, limpiarCarro, cajaAbierta,
+          setDescuentoItem, descuentoTotal, setDescuentoTotal } = useStore()
   const [productos, setProductos] = useState([])
   const [cargando, setCargando]   = useState(true)
   const [busqueda, setBusqueda]   = useState('')
   const [categoria, setCategoria] = useState('Todos')
   const [modalCobro, setModalCobro] = useState(false)
+  const [editDesc, setEditDesc]     = useState(null)   // null · 'total' · id del producto
 
   useEffect(() => {
     getProductos()
@@ -29,9 +32,12 @@ export default function POS() {
     return matchCat && matchBusc
   })
 
-  const subtotal = subtotalCarro(carro)
+  const resumen  = resumenCarro(carro, descuentoTotal)
+  const subtotal = resumen.total            // lo que se cobra, con descuentos
   const iva      = calcIVA(subtotal)
   const neto     = calcNeto(subtotal)
+  const lineaDe  = (id) => resumen.lineas.find(l => l.id === id)
+  const itemDesc = editDesc && editDesc !== 'total' ? carro.find(i => i.id === editDesc) : null
 
   const handleAgregar = (prod) => {
     if (prod.stock === 0) return
@@ -157,10 +163,20 @@ export default function POS() {
                     <span className="text-xs text-gray-500">{item.cantidad}{item.tipo==='kilo'?'kg':'g'}</span>
                   )}
                   <div className="text-right flex-shrink-0">
-                    <p className="text-xs font-semibold text-gray-900">{clp(totalItem(item))}</p>
-                    <button onClick={() => eliminarDelCarro(item.id)} className="text-red-400 hover:text-red-600 mt-0.5">
-                      <X size={12} />
-                    </button>
+                    {lineaDe(item.id)?.descuento > 0 && (
+                      <p className="text-[10px] text-gray-400 line-through">{clp(lineaDe(item.id).bruto)}</p>
+                    )}
+                    <p className="text-xs font-semibold text-gray-900">{clp(lineaDe(item.id)?.neto ?? 0)}</p>
+                    <div className="flex items-center justify-end gap-1.5 mt-0.5">
+                      <button onClick={() => setEditDesc(item.id)} title="Descuento"
+                        className={`flex items-center gap-0.5 text-[10px] font-medium rounded px-1
+                          ${item.descuento ? 'bg-amber-100 text-amber-700' : 'text-gray-400 hover:text-amber-600'}`}>
+                        <Tag size={11}/>{textoDescuento(item.descuento)}
+                      </button>
+                      <button onClick={() => eliminarDelCarro(item.id)} className="text-red-400 hover:text-red-600">
+                        <X size={12} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -170,6 +186,26 @@ export default function POS() {
 
         <div className="border-t border-gray-100 px-4 py-3">
           <div className="space-y-1.5 mb-3">
+            {resumen.descuento > 0 && <>
+              <div className="flex justify-between text-xs text-gray-500">
+                <span>Subtotal</span><span>{clp(resumen.bruto)}</span>
+              </div>
+              {resumen.descLineas > 0 && (
+                <div className="flex justify-between text-xs text-amber-700">
+                  <span>Descuentos por producto</span><span>-{clp(resumen.descLineas)}</span>
+                </div>
+              )}
+            </>}
+            {carro.length > 0 && (
+              <button onClick={() => setEditDesc('total')}
+                className={`w-full flex justify-between items-center text-xs rounded-md px-1.5 py-1 -mx-1.5
+                  ${descuentoTotal ? 'text-amber-700 bg-amber-50' : 'text-gray-400 hover:text-amber-700 hover:bg-amber-50'}`}>
+                <span className="flex items-center gap-1"><Tag size={11}/>
+                  {descuentoTotal ? `Descuento general ${textoDescuento(descuentoTotal)}` : 'Agregar descuento general'}
+                </span>
+                {resumen.descGeneral > 0 && <span>-{clp(resumen.descGeneral)}</span>}
+              </button>
+            )}
             <div className="flex justify-between text-xs text-gray-500">
               <span>Neto</span><span>{clp(neto)}</span>
             </div>
@@ -191,8 +227,21 @@ export default function POS() {
         </div>
       </div>
 
+      {editDesc === 'total' && (
+        <ModalDescuento titulo="Descuento a toda la venta"
+          base={resumen.bruto - resumen.descLineas} actual={descuentoTotal}
+          onAplicar={d => { setDescuentoTotal(d); setEditDesc(null) }}
+          onClose={() => setEditDesc(null)} />
+      )}
+      {itemDesc && (
+        <ModalDescuento titulo={itemDesc.nombre}
+          base={lineaDe(itemDesc.id)?.bruto ?? 0} actual={itemDesc.descuento}
+          onAplicar={d => { setDescuentoItem(itemDesc.id, d); setEditDesc(null) }}
+          onClose={() => setEditDesc(null)} />
+      )}
+
       {modalCobro && (
-        <ModalCobro carro={carro} subtotal={subtotal}
+        <ModalCobro carro={carro} subtotal={subtotal} descuentoTotal={descuentoTotal} resumen={resumen}
           onClose={() => setModalCobro(false)}
           onConfirm={() => { setModalCobro(false); limpiarCarro() }} />
       )}

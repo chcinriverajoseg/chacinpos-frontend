@@ -8,7 +8,8 @@ const BILLETES = [50000, 20000, 10000, 5000, 2000, 1000, 500, 100]
 
 export default function Caja() {
   const { cajaAbierta, abrirCaja, cerrarCaja, fondoInicial, cajaId } = useStore()
-  const { billetes, movimientos, ventas, resetCaja } = useCajaStore()
+  const { resetCaja } = useCajaStore()
+  const [movimientos, setMovimientos] = useState([])   // billetes de las ventas del turno (servidor)
   const [fondoForm, setFondoForm]   = useState({})
   const [conteoReal, setConteoReal] = useState({})
   const [tab, setTab]               = useState('billetes')
@@ -27,6 +28,7 @@ export default function Caja() {
       const turno = res.data.turno
       setTurnoServidor(turno)
       setResumen(res.data.resumen)
+      setMovimientos(res.data.movimientos || [])
       const st = useStore.getState()
       if (turno && (!st.cajaAbierta || st.cajaId !== turno.id)) {
         abrirCaja(Number(turno.fondo_inicial) || 0, turno.id)
@@ -49,8 +51,21 @@ export default function Caja() {
   const fondoTotal = BILLETES.reduce((s, d) => s + d * (parseInt(fondoForm[d]) || 0), 0)
   const totalReal  = BILLETES.reduce((s, d) => s + d * (parseInt(conteoReal[d]) || 0), 0)
 
-  const totalEntradas  = BILLETES.reduce((s, d) => s + d * (billetes[d]?.entrada || 0), 0)
-  const totalSalidas   = BILLETES.reduce((s, d) => s + d * (billetes[d]?.salida  || 0), 0)
+  // Conteo de billetes: fondo inicial + entradas − salidas. Las ventas anuladas no cuentan.
+  const fondoBilletes = (() => {
+    try {
+      const d = turnoServidor?.detalle_billetes
+      return (typeof d === 'string' ? JSON.parse(d) : d) || {}
+    } catch { return {} }
+  })()
+  const billetes = {}
+  BILLETES.forEach(d => { billetes[d] = { fondo: parseInt(fondoBilletes[d]) || 0, entrada: 0, salida: 0 } })
+  movimientos.filter(m => !m.anulada).forEach(m => {
+    const b = billetes[Number(m.denominacion)]
+    if (!b) return
+    if (m.tipo === 'entrada') b.entrada += Number(m.cantidad) || 0
+    else b.salida += Number(m.cantidad) || 0
+  })
   // Números oficiales: vienen del servidor (mismo cálculo que el cierre)
   const fondoTurno       = resumen?.fondo_inicial ?? fondoInicial
   const efectivoEsperado = resumen?.total_esperado ?? fondoTurno
@@ -212,19 +227,24 @@ export default function Caja() {
       {tab === 'billetes' && (
         <>
         <p className="text-xs text-gray-400 mb-3">
-          Referencia aproximada: solo cuenta los billetes marcados con los botones rápidos al cobrar.
-          El efectivo esperado oficial es el de arriba.
+          Referencia aproximada: fondo inicial más los billetes marcados con los botones rápidos al cobrar
+          (las ventas anuladas no se cuentan). El efectivo esperado oficial es el de arriba.
         </p>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {BILLETES.map(d => {
+            const fondo   = billetes[d]?.fondo   || 0
             const entrada = billetes[d]?.entrada || 0
             const salida  = billetes[d]?.salida  || 0
-            const neto    = entrada - salida
+            const neto    = fondo + entrada - salida
             const alerta  = false
             return (
               <div key={d} className={`bg-white rounded-xl border shadow-sm p-4 ${alerta ? 'border-red-200 bg-red-50' : 'border-gray-100'}`}>
                 <p className="text-sm font-semibold text-gray-900 mb-3">{labelDenom(d)}</p>
                 <div className="space-y-2">
+                  <div className="flex justify-between text-xs">
+                    <span className="flex items-center gap-1 text-gray-400"><DollarSign size={11}/> Fondo</span>
+                    <span className="font-medium text-gray-600">{fondo} bill.</span>
+                  </div>
                   <div className="flex justify-between text-xs">
                     <span className="flex items-center gap-1 text-gray-400"><TrendingDown size={11}/> Entrada</span>
                     <span className="font-medium text-green-600">{entrada} bill.</span>
@@ -261,18 +281,21 @@ export default function Caja() {
               </tr>
             </thead>
             <tbody>
-              {movimientos.slice().reverse().map((m, i) => (
-                <tr key={i} className="border-b border-gray-50 hover:bg-gray-50">
-                  <td className="px-4 py-2.5 text-gray-500 text-xs">{m.hora}</td>
+              {movimientos.slice().reverse().map((m) => (
+                <tr key={m.id} className={`border-b border-gray-50 hover:bg-gray-50 ${m.anulada ? 'opacity-50' : ''}`}>
+                  <td className="px-4 py-2.5 text-gray-500 text-xs">
+                    {new Date(m.created_at).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}
+                  </td>
                   <td className="px-4 py-2.5">
                     {m.tipo === 'entrada'
                       ? <span className="text-xs bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-medium">↓ Entrada</span>
                       : <span className="text-xs bg-red-50 text-red-600 px-2 py-0.5 rounded-full font-medium">↑ Salida</span>}
                   </td>
-                  <td className="px-4 py-2.5 font-medium">{labelDenom(m.denominacion)}</td>
+                  <td className="px-4 py-2.5 font-medium">{labelDenom(Number(m.denominacion))}</td>
                   <td className="px-4 py-2.5 text-center">{m.cantidad}</td>
                   <td className="px-4 py-2.5 text-right text-gray-600">
-                    {typeof m.venta === 'number' ? clp(m.venta) : m.venta}
+                    Folio #{m.folio} · {clp(m.total)}
+                    {m.anulada && <span className="ml-2 text-[10px] font-semibold uppercase bg-red-600 text-white px-1.5 py-0.5 rounded">Anulada</span>}
                   </td>
                 </tr>
               ))}

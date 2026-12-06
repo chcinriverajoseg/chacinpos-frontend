@@ -15,7 +15,7 @@ const MEDIOS_PAGO = [
 ]
 const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' }
 
-export default function ModalCobro({ carro, subtotal, onClose, onConfirm }) {
+export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, onClose, onConfirm }) {
   const { negocio } = useStore()
   const { registrarPago, folioActual } = useCajaStore()
 
@@ -34,6 +34,7 @@ export default function ModalCobro({ carro, subtotal, onClose, onConfirm }) {
   const [montoTarjeta, setMontoTarjeta]   = useState('')
   const [montoTransf, setMontoTransf]     = useState('')
   const [pagosVenta, setPagosVenta]       = useState([])
+  const [itemsVenta, setItemsVenta]       = useState([])   // líneas calculadas por el servidor
 
   // Datos reales del negocio (Configuración) para el comprobante
   useEffect(() => {
@@ -87,6 +88,7 @@ export default function ModalCobro({ carro, subtotal, onClose, onConfirm }) {
       const res = await api.post('/ventas', {
         tipo: tipoDoc,
         items: carro,
+        descuento_total: descuentoTotal || null,
         total: subtotal,
         neto,
         iva,
@@ -116,6 +118,7 @@ export default function ModalCobro({ carro, subtotal, onClose, onConfirm }) {
         cliente: { nombre: cliNombre || 'Consumidor final' },
       })
       setPagosVenta(res.data.pagos || [])
+      setItemsVenta(res.data.items || [])
 
       setVentaData({ ...res.data.venta, folio: res.data.folio })
       setPaso('documento')
@@ -171,17 +174,31 @@ export default function ModalCobro({ carro, subtotal, onClose, onConfirm }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {carro.map(item => (
-                    <tr key={item.id}>
-                      <td className="py-0.5">{item.emoji} {item.nombre}</td>
-                      <td className="text-right">{item.cantidad}{item.tipo==='kilo'?'kg':item.tipo==='peso'?'g':''}</td>
-                      <td className="text-right">{clp(totalItem(item))}</td>
-                    </tr>
-                  ))}
+                  {(itemsVenta.length > 0 ? itemsVenta : carro).map((item, i) => {
+                    const bruto = item.bruto ?? totalItem(item)
+                    const desc  = Number(item.descuento) || 0
+                    return (
+                      <tr key={i}>
+                        <td className="py-0.5 align-top">
+                          {item.nombre}
+                          {desc > 0 && <div className="text-gray-400">  Desc. -{clp(desc)}</div>}
+                        </td>
+                        <td className="text-right align-top">{Number(item.cantidad)}{item.tipo==='kilo'?'kg':item.tipo==='peso'?'g':''}</td>
+                        <td className="text-right align-top">
+                          {clp(bruto)}
+                          {desc > 0 && <div>{clp(bruto - desc)}</div>}
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
 
               <div className="border-t border-dashed border-gray-200 pt-2 space-y-0.5 text-right">
+                {Number(ventaData?.descuento) > 0 && <>
+                  <p><span className="text-gray-400">Subtotal:</span> {clp(ventaData.subtotal)}</p>
+                  <p><span className="text-gray-400">Descuento:</span> -{clp(ventaData.descuento)}</p>
+                </>}
                 <p><span className="text-gray-400">Neto:</span> {clp(ventaData?.neto ?? neto)}</p>
                 <p><span className="text-gray-400">IVA 19%:</span> {clp(ventaData?.iva ?? iva)}</p>
                 <p className="font-bold text-base font-sans">Total: {clp(ventaData?.total ?? subtotal)}</p>
@@ -263,6 +280,14 @@ export default function ModalCobro({ carro, subtotal, onClose, onConfirm }) {
           </div>
 
           <div className="bg-gray-50 rounded-xl p-4">
+            {resumen?.descuento > 0 && <>
+              <div className="flex justify-between text-xs text-gray-500 mb-1">
+                <span>Subtotal</span><span>{clp(resumen.bruto)}</span>
+              </div>
+              <div className="flex justify-between text-xs text-amber-700 mb-1">
+                <span>Descuentos</span><span>-{clp(resumen.descuento)}</span>
+              </div>
+            </>}
             <div className="flex justify-between text-xs text-gray-500 mb-1">
               <span>Neto</span><span>{clp(neto)}</span>
             </div>
