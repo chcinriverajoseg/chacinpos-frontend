@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { BarChart2, TrendingUp, FileText, RefreshCw, Sparkles, Ban, X, Printer, Download, Calendar, Users } from 'lucide-react'
+import { BarChart2, TrendingUp, TrendingDown, FileText, RefreshCw, Sparkles, Ban, X, Printer, Download, Calendar, Users } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { getConfiguracion } from '../../api/config'
 import { imprimirTicket } from '../../utils/ticket'
@@ -222,6 +222,8 @@ export default function Reportes() {
   const topProductos  = (reporte?.top_productos || []).slice(0, 10)
   const porDia        = reporte?.por_dia || []
   const porCajero     = reporte?.por_cajero || []
+  const mermas        = reporte?.mermas || []
+  const totalMermas   = mermas.reduce((s, m) => s + Number(m.costo || 0), 0)
   const totalVentas   = parseFloat(resumen?.total || 0)
   const totalNeto     = parseFloat(resumen?.neto || 0)
   const totalIva      = parseFloat(resumen?.iva || 0)
@@ -469,6 +471,28 @@ export default function Reportes() {
                     </div>
                   )
                 })}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+            <h2 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+              <TrendingDown size={15} className="text-red-600"/> Mermas
+              {totalMermas > 0 && <span className="ml-auto text-sm font-semibold text-red-600">{clp(totalMermas)} a costo</span>}
+            </h2>
+            {mermas.length === 0 ? (
+              <p className="text-sm text-gray-300">Sin mermas en este período</p>
+            ) : (
+              <div className="space-y-2">
+                {mermas.map(m => (
+                  <div key={m.nombre} className="flex items-center justify-between text-sm gap-3">
+                    <span className="text-gray-700 flex-1 truncate">{m.nombre}</span>
+                    <span className="text-xs text-gray-400">
+                      {Number(m.cantidad).toLocaleString('es-CL', { maximumFractionDigits: 3 })} {m.tipo === 'unidad' ? 'uds' : 'kg'}
+                    </span>
+                    <span className="font-semibold text-red-600 w-20 text-right">{clp(m.costo)}</span>
+                  </div>
+                ))}
               </div>
             )}
           </div>

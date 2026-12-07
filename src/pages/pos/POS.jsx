@@ -5,6 +5,8 @@ import { clp, calcIVA, calcNeto, precioLabel, estadoStock, resumenCarro, textoDe
 import ModalCobro from './ModalCobro'
 import ModalDescuento from './ModalDescuento'
 import { getProductos } from '../../api/productos'
+import { getConfiguracion } from '../../api/config'
+import { leerConfigBalanza, leerEtiqueta, buscarPorPLU, cantidadEtiqueta } from '../../utils/balanza'
 
 const CATEGORIAS = ['Todos', 'Panaderia', 'Lacteos', 'Carniceria', 'Abarrotes', 'Bebidas', 'Verduras', 'Limpieza', 'otros']
 
@@ -17,18 +19,73 @@ export default function POS() {
   const [categoria, setCategoria] = useState('Todos')
   const [modalCobro, setModalCobro] = useState(false)
   const [editDesc, setEditDesc]     = useState(null)   // null · 'total' · id del producto
+  const [cfgBalanza, setCfgBalanza] = useState(leerConfigBalanza())
+  const [aviso, setAviso]           = useState(null)   // { tipo: 'ok' | 'error', texto }
+  const buscador = useRef(null)
+  const avisoTimer = useRef(null)
+
+  const mostrarAviso = (tipo, texto) => {
+    setAviso({ tipo, texto })
+    clearTimeout(avisoTimer.current)
+    avisoTimer.current = setTimeout(() => setAviso(null), tipo === 'error' ? 4000 : 2500)
+  }
 
   useEffect(() => {
     getProductos()
       .then(res => setProductos(res.data.productos))
       .catch(err => console.error('Error cargando productos:', err))
       .finally(() => setCargando(false))
+    getConfiguracion()
+      .then(res => setCfgBalanza(leerConfigBalanza(res.data.configuracion || {})))
+      .catch(() => {})
   }, [])
+
+  const fmtCant = (prod, cant) => prod.tipo === 'kilo'
+    ? `${cant.toLocaleString('es-CL', { maximumFractionDigits: 3 })} kg`
+    : prod.tipo === 'peso' ? `${cant.toLocaleString('es-CL')} g` : `${cant} ud${cant === 1 ? '' : 's'}`
+
+  // Enter en el buscador = escaneo (los lectores de código de barras escriben el código y presionan Enter)
+  const procesarCodigo = () => {
+    const codigo = busqueda.trim()
+    if (!codigo) return
+    const activos = productos.filter(p => p.activo)
+
+    // 1) Etiqueta de balanza
+    const etiqueta = leerEtiqueta(codigo, cfgBalanza)
+    if (etiqueta) {
+      if (!etiqueta.valido) return mostrarAviso('error', 'Etiqueta mal leída. Vuelve a escanearla.')
+      const prod = buscarPorPLU(activos, etiqueta.plu)
+      if (!prod) return mostrarAviso('error', `No hay producto con código ${Number(etiqueta.plu)}. Revisa el código en Inventario.`)
+      const cant = cantidadEtiqueta(prod, etiqueta.valor, cfgBalanza)
+      if (!cant || cant <= 0) return mostrarAviso('error', 'La etiqueta no trae un peso válido')
+      agregarProducto(prod, cant)
+      setBusqueda('')
+      return mostrarAviso('ok', `${prod.nombre}: ${fmtCant(prod, cant)}`)
+    }
+
+    // 2) Código exacto (código de barras del producto)
+    const exacto = activos.find(p => String(p.codigo || '').toLowerCase() === codigo.toLowerCase())
+    if (exacto) {
+      setBusqueda('')
+      if (exacto.tipo === 'unidad') {
+        agregarProducto(exacto, 1)
+        return mostrarAviso('ok', `${exacto.nombre}: 1 ud`)
+      }
+      return handleAgregar(exacto)
+    }
+
+    // 3) Si la búsqueda deja un solo producto, se agrega ese
+    if (prodsFiltrados.length === 1) {
+      setBusqueda('')
+      return handleAgregar(prodsFiltrados[0])
+    }
+    if (/^\d{8,}$/.test(codigo)) mostrarAviso('error', `Código ${codigo} no encontrado`)
+  }
 
   const prodsFiltrados = productos.filter(p => {
     if (!p.activo) return false
     const matchCat  = categoria === 'Todos' || p.categoria === categoria
-    const matchBusc = p.nombre.toLowerCase().includes(busqueda.toLowerCase()) || p.codigo.includes(busqueda)
+    const matchBusc = p.nombre.toLowerCase().includes(busqueda.toLowerCase()) || String(p.codigo || '').includes(busqueda)
     return matchCat && matchBusc
   })
 
@@ -65,14 +122,22 @@ export default function POS() {
           <div className="relative flex-1">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input type="text" value={busqueda} onChange={e => setBusqueda(e.target.value)}
-              placeholder="Buscar por nombre o código..."
+              ref={buscador}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); procesarCodigo() } }}
+              placeholder="Buscar o escanear código / etiqueta de balanza..."
               className="w-full px-3 py-2 pl-9 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200 focus:border-green-400"
               autoFocus />
           </div>
-          <button className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50">
+          <button onClick={() => { setBusqueda(''); buscador.current?.focus() }} title="Escanear: apunta el lector al código"
+            className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50">
             <Barcode size={18} />
           </button>
         </div>
+        {aviso && (
+          <div className={`-mt-1 px-3 py-2 rounded-lg text-sm font-medium ${aviso.tipo === 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`}>
+            {aviso.tipo === 'ok' ? '✓ Agregado: ' : '⚠ '}{aviso.texto}
+          </div>
+        )}
 
         <div className="flex gap-2 overflow-x-auto pb-1 flex-shrink-0">
           {CATEGORIAS.map(cat => (

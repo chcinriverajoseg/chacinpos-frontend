@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { Plus, Search, Edit2, Trash2, AlertTriangle, Package, FileSpreadsheet } from 'lucide-react'
+import { Plus, Search, Edit2, Trash2, AlertTriangle, Package, FileSpreadsheet, History } from 'lucide-react'
+import ModalStock from './ModalStock'
 import ModalImportar from './ModalImportar'
 import { getProductos, crearProducto, actualizarProducto, eliminarProducto } from '../../api/productos'
 import { clp, estadoStock, contarAlertasStock } from '../../utils/formato'
@@ -15,6 +16,7 @@ export default function Inventario() {
   const [form, setForm]           = useState(PROD_VACIO)
   const [editId, setEditId]       = useState(null)
   const [importar, setImportar]   = useState(false)
+  const [stockDe, setStockDe]     = useState(null)   // producto para mermas / ajuste / historial
 
   useEffect(() => { cargarProductos() }, [])
 
@@ -140,7 +142,11 @@ export default function Inventario() {
                   </td>
                   <td className="px-4 py-3 text-right text-gray-500">{clp(p.costo)}</td>
                   <td className="px-4 py-3 text-right font-semibold text-gray-900">{clp(p.precio)}</td>
-                  <td className="px-4 py-3 text-right font-medium">{p.stock}</td>
+                  <td className="px-4 py-3 text-right font-medium">
+                    <button onClick={() => setStockDe(p)} title="Mermas, ajuste e historial" className="hover:text-green-700 hover:underline">
+                      {Number(p.stock).toLocaleString('es-CL', { maximumFractionDigits: 3 })}
+                    </button>
+                  </td>
                   <td className="px-4 py-3 text-center">
                     {est==='sin-stock' && <span className="text-xs bg-red-50 text-red-600 px-2 py-0.5 rounded-full font-medium">Sin stock</span>}
                     {est==='bajo'      && <span className="text-xs bg-amber-50 text-amber-600 px-2 py-0.5 rounded-full font-medium">Stock bajo</span>}
@@ -148,6 +154,7 @@ export default function Inventario() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex gap-1 justify-end">
+                      <button onClick={() => setStockDe(p)} title="Mermas, ajuste e historial" className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-600 transition-colors"><History size={14}/></button>
                       <button onClick={() => abrirEditar(p)} className="p-1.5 rounded-lg hover:bg-blue-50 text-blue-500 transition-colors"><Edit2 size={14}/></button>
                       <button onClick={() => handleEliminar(p.id)} className="p-1.5 rounded-lg hover:bg-red-50 text-red-500 transition-colors"><Trash2 size={14}/></button>
                     </div>
@@ -239,6 +246,9 @@ export default function Inventario() {
             </div>
           </div>
         </div>
+      )}
+      {stockDe && (
+        <ModalStock producto={stockDe} onClose={() => setStockDe(null)} onCambio={cargarProductos} />
       )}
       {importar && (
         <ModalImportar productos={productos}

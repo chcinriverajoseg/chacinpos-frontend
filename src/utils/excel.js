@@ -40,7 +40,7 @@ export async function exportarReporteExcel({ negocio, reporte, ventas }) {
   libro.creator = 'ChacinPOS'
   libro.created = new Date()
 
-  const { desde, hasta, resumen = {}, por_medio = {}, anuladas = {}, top_productos = [], por_dia = [], por_cajero = [] } = reporte
+  const { desde, hasta, resumen = {}, por_medio = {}, anuladas = {}, top_productos = [], por_dia = [], por_cajero = [], mermas = [] } = reporte
 
   // ── Resumen ──
   const ws = libro.addWorksheet('Resumen')
@@ -66,6 +66,8 @@ export async function exportarReporteExcel({ negocio, reporte, ventas }) {
     [],
     ['Ventas anuladas (cantidad)', Number(anuladas.cantidad) || 0, false],
     ['Ventas anuladas (monto)', Number(anuladas.total) || 0, true],
+    [],
+    ['Mermas (a costo)', mermas.reduce((s, m) => s + Number(m.costo || 0), 0), true],
   ]
   filas.forEach(([etq, val, pesos]) => {
     const r = ws.addRow(etq ? [etq, val] : [])
@@ -143,6 +145,18 @@ export async function exportarReporteExcel({ negocio, reporte, ventas }) {
     { titulo: 'Ventas', clave: 'transacciones', ancho: 10 },
     { titulo: 'Total', clave: 'total', ancho: 16, pesos: true },
   ], por_cajero.map(c => ({ cajero: c.cajero, transacciones: c.transacciones, total: Number(c.total) })))
+
+  // ── Mermas ──
+  hoja(libro, 'Mermas', [
+    { titulo: 'Producto', clave: 'nombre', ancho: 28 },
+    { titulo: 'Cantidad', clave: 'cantidad', ancho: 12 },
+    { titulo: 'Unidad', clave: 'unidad', ancho: 8 },
+    { titulo: 'Registros', clave: 'registros', ancho: 10 },
+    { titulo: 'Costo perdido', clave: 'costo', ancho: 16, pesos: true },
+  ], mermas.map(m => ({
+    nombre: m.nombre, cantidad: Number(m.cantidad), unidad: m.tipo === 'unidad' ? 'uds' : 'kg',
+    registros: m.registros, costo: Number(m.costo),
+  })))
 
   // Descargar
   const buffer = await libro.xlsx.writeBuffer()
