@@ -25,6 +25,7 @@ export default function ModalStock({ producto, onClose, onCambio }) {
   const [enviando, setEnviando] = useState(false)
   const [stock, setStock]       = useState(Number(producto.stock))
   const [movs, setMovs]         = useState(null)
+  const [confirmar, setConfirmar] = useState(false)   // diferencia muy grande: pedir segundo clic
 
   const unidad = producto.tipo === 'unidad' ? 'uds' : 'kg'
   const fmt = (n) => Number(n).toLocaleString('es-CL', { maximumFractionDigits: 3 })
@@ -38,13 +39,21 @@ export default function ModalStock({ producto, onClose, onCambio }) {
   }
   useEffect(() => { if (tab === 'historial' && movs === null) cargarHistorial() }, [tab])
 
-  const cambiarTab = (t) => { setTab(t); setCantidad(''); setMotivo(''); setError(''); setOk('') }
+  const cambiarTab = (t) => { setTab(t); setCantidad(''); setMotivo(''); setError(''); setOk(''); setConfirmar(false) }
 
   const guardar = async () => {
     setError(''); setOk('')
     if (!Number.isFinite(num) || num < 0 || (tab === 'merma' && num === 0)) return setError('Ingresa una cantidad válida')
     if (tab === 'merma' && num > stock) return setError(`No puede ser mayor al stock (${fmt(stock)} ${unidad})`)
     if (motivo.trim().length < 3) return setError('Escribe el motivo')
+    // Un cambio muy grande suele ser un error de tipeo (7050 en vez de 705): se pide confirmar
+    const cambio = tab === 'merma' ? num : Math.abs(num - stock)
+    const grande = cambio > Math.max(10, stock * 0.5)
+    if (grande && !confirmar) {
+      setConfirmar(true)
+      return setError(`Es un cambio muy grande (${tab === 'merma' ? '−' : num - stock > 0 ? '+' : '−'}${fmt(cambio)} ${unidad}). Revisa el número y presiona de nuevo para confirmar.`)
+    }
+    setConfirmar(false)
     setEnviando(true)
     try {
       const body = tab === 'merma'
@@ -101,7 +110,7 @@ export default function ModalStock({ producto, onClose, onCambio }) {
                 {tab === 'merma' ? `Cantidad perdida (${unidad})` : `Stock contado (${unidad})`}
               </label>
               <input type="number" step="0.001" min="0" autoFocus value={cantidad}
-                onChange={e => setCantidad(e.target.value)} onWheel={e => e.currentTarget.blur()}
+                onChange={e => { setCantidad(e.target.value); setConfirmar(false); setError('') }} onWheel={e => e.currentTarget.blur()}
                 placeholder={unidad === 'kg' ? 'Ej: 1.25' : 'Ej: 3'} className={input + ' text-lg font-semibold'}/>
               {tab === 'merma' && num > 0 && costo > 0 && (
                 <p className="text-xs text-gray-500 mt-1">Pérdida a costo: <span className="font-medium text-red-600">{clp(Math.round(num * costo))}</span></p>
@@ -129,7 +138,7 @@ export default function ModalStock({ producto, onClose, onCambio }) {
             {ok && <p className="text-sm text-green-800 bg-green-50 px-3 py-2 rounded-lg">✓ {ok}</p>}
             <button onClick={guardar} disabled={enviando}
               className={`w-full text-white font-medium px-4 py-2 rounded-lg text-sm disabled:opacity-50 ${tab === 'merma' ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}>
-              {enviando ? 'Guardando…' : tab === 'merma' ? 'Registrar merma' : 'Ajustar stock'}
+              {enviando ? 'Guardando…' : confirmar ? 'Sí, confirmar' : tab === 'merma' ? 'Registrar merma' : 'Ajustar stock'}
             </button>
           </>}
 
