@@ -1,7 +1,7 @@
 // Exporta el reporte a un archivo Excel (.xlsx) con varias hojas.
 // La librería se carga solo al exportar, así no hace más lenta la app.
 
-const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', mixto: 'Mixto' }
+const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', mixto: 'Mixto', fiado: 'Fiado' }
 const FORMATO_PESOS = '"$"#,##0'
 const VERDE = 'FF16A34A'
 
@@ -63,6 +63,8 @@ export async function exportarReporteExcel({ negocio, reporte, ventas }) {
     ['Efectivo', Number(por_medio.efectivo) || 0, true],
     ['Tarjeta', Number(por_medio.tarjeta) || 0, true],
     ['Transferencia', Number(por_medio.transferencia) || 0, true],
+    ['Fiado (a cuenta)', Number(por_medio.fiado) || 0, true],
+    ['Abonos de fiado recibidos', Number(reporte.abonos?.total) || 0, true],
     [],
     ['Ventas anuladas (cantidad)', Number(anuladas.cantidad) || 0, false],
     ['Ventas anuladas (monto)', Number(anuladas.total) || 0, true],
@@ -94,10 +96,11 @@ export async function exportarReporteExcel({ negocio, reporte, ventas }) {
     { titulo: 'Efectivo', clave: 'efectivo', pesos: true },
     { titulo: 'Tarjeta', clave: 'tarjeta', pesos: true },
     { titulo: 'Transferencia', clave: 'transferencia', pesos: true },
+    { titulo: 'Fiado', clave: 'fiado', pesos: true },
     { titulo: 'Motivo anulación', clave: 'motivo', ancho: 26 },
   ], ventas.slice().reverse().map(v => {
     const pagos = Array.isArray(v.pagos) ? v.pagos : []
-    const porMedio = { efectivo: 0, tarjeta: 0, transferencia: 0 }
+    const porMedio = { efectivo: 0, tarjeta: 0, transferencia: 0, fiado: 0 }
     if (pagos.length) pagos.forEach(p => { porMedio[p.medio] = (porMedio[p.medio] || 0) + Number(p.monto) })
     else porMedio.efectivo = Number(v.total)
     return {

@@ -13,7 +13,7 @@ export const setAnchoTicket    = (mm) => guardar(CLAVE_ANCHO, String(mm))
 export const impresionAuto     = () => leer(CLAVE_AUTO, '0') === '1'
 export const setImpresionAuto  = (v) => guardar(CLAVE_AUTO, v ? '1' : '0')
 
-const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' }
+const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', fiado: 'Fiado (a cuenta)' }
 const peso = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL')
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const unidad = (tipo) => tipo === 'kilo' ? ' kg' : tipo === 'peso' ? ' g' : ''

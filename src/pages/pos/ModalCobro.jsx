@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { X, FileText, Building2, Check, Banknote, CreditCard, ArrowLeftRight, Layers, Printer } from 'lucide-react'
+import { X, FileText, Building2, Check, Banknote, CreditCard, ArrowLeftRight, Layers, Printer, BookOpen } from 'lucide-react'
+import SelectorCliente from './SelectorCliente'
 import { useStore, useCajaStore } from '../../store/useStore'
 import { clp, calcIVA, calcNeto, desgloseVuelto, labelDenom, totalItem } from '../../utils/formato'
 import api from '../../api/axios'
@@ -12,9 +13,10 @@ const MEDIOS_PAGO = [
   { id: 'efectivo',      label: 'Efectivo',      icon: Banknote },
   { id: 'tarjeta',       label: 'Tarjeta',       icon: CreditCard },
   { id: 'transferencia', label: 'Transferencia', icon: ArrowLeftRight },
+  { id: 'fiado',         label: 'Fiado',         icon: BookOpen },
   { id: 'mixto',         label: 'Mixto',         icon: Layers },
 ]
-const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' }
+const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', fiado: 'Fiado' }
 
 export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, onClose, onConfirm }) {
   const { negocio, user } = useStore()
@@ -34,6 +36,8 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
   const [medio, setMedio]                 = useState('efectivo')
   const [montoTarjeta, setMontoTarjeta]   = useState('')
   const [montoTransf, setMontoTransf]     = useState('')
+  const [montoFiado, setMontoFiado]       = useState('')
+  const [clienteFiado, setClienteFiado]   = useState(null)   // cliente al que se le fía
   const [pagosVenta, setPagosVenta]       = useState([])
   const [itemsVenta, setItemsVenta]       = useState([])   // líneas calculadas por el servidor
   const [ancho, setAncho]                 = useState(anchoTicket())
@@ -74,7 +78,10 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
   // Cuánto se paga sin efectivo y cuánto efectivo falta cobrar
   const tarjeta  = medio === 'tarjeta' ? subtotal : medio === 'mixto' ? (parseFloat(montoTarjeta) || 0) : 0
   const transf   = medio === 'transferencia' ? subtotal : medio === 'mixto' ? (parseFloat(montoTransf) || 0) : 0
-  const noEfectivo      = tarjeta + transf
+  const fiado    = medio === 'fiado' ? subtotal : medio === 'mixto' ? (parseFloat(montoFiado) || 0) : 0
+  const noEfectivo      = tarjeta + transf + fiado
+  const limiteFiado     = Number(clienteFiado?.limite_credito) || 0
+  const fiadoExcede     = fiado > 0 && limiteFiado > 0 && (Number(clienteFiado?.saldo) || 0) + fiado > limiteFiado
   const excedeTotal     = noEfectivo > subtotal
   const efectivoACobrar = Math.max(0, subtotal - noEfectivo)
   const usaEfectivo     = efectivoACobrar > 0
@@ -90,6 +97,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
   const limpiarMonto = () => { setBilletesSelec([]); setMontoRecibido('') }
 
   const puedeEmitir = subtotal > 0 && !excedeTotal &&
+    (fiado === 0 || (clienteFiado && !fiadoExcede)) &&
     (!usaEfectivo || recibido >= efectivoACobrar) &&
     (tipoDoc === 'boleta' || (tipoDoc === 'factura' && cliRut && cliGiro))
 
@@ -113,8 +121,10 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
           ...(usaEfectivo ? [{ medio: 'efectivo', monto: recibido }] : []),
           ...(tarjeta > 0 ? [{ medio: 'tarjeta', monto: tarjeta }] : []),
           ...(transf  > 0 ? [{ medio: 'transferencia', monto: transf }] : []),
+          ...(fiado   > 0 ? [{ medio: 'fiado', monto: fiado }] : []),
         ],
-        cliente: { nombre: cliNombre || 'Consumidor final', rut: cliRut, giro: cliGiro, direccion: cliDir },
+        cliente_id: fiado > 0 ? clienteFiado?.id : null,
+        cliente: { nombre: cliNombre || (fiado > 0 ? clienteFiado?.nombre : '') || 'Consumidor final', rut: cliRut, giro: cliGiro, direccion: cliDir },
         billetes_recibidos: usaEfectivo ? billetesRecibidos : [],
         billetes_vuelto: usaEfectivo ? desgloseVueltoBilletes : [],
       })
@@ -337,7 +347,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
 
           <div>
             <p className="text-xs font-medium text-gray-500 mb-2">Medio de pago</p>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-5 gap-2">
               {MEDIOS_PAGO.map(({ id, label, icon: Icon }) => (
                 <button key={id} onClick={() => { setMedio(id); limpiarMonto() }}
                   className={`flex flex-col items-center gap-1 py-2 rounded-xl border text-xs font-medium transition-colors
@@ -350,11 +360,11 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
 
           {medio === 'mixto' && (
             <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-medium text-gray-500">Tarjeta</label>
-                    <button type="button" onClick={() => setMontoTarjeta(String(Math.max(0, subtotal - (parseFloat(montoTransf) || 0))))}
+                    <button type="button" onClick={() => setMontoTarjeta(String(Math.max(0, subtotal - (parseFloat(montoTransf) || 0) - (parseFloat(montoFiado) || 0))))}
                       className="text-xs text-green-700 hover:underline">Resto</button>
                   </div>
                   <input type="number" min="0" value={montoTarjeta} onChange={e => setMontoTarjeta(e.target.value)}
@@ -365,7 +375,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-medium text-gray-500">Transferencia</label>
-                    <button type="button" onClick={() => setMontoTransf(String(Math.max(0, subtotal - (parseFloat(montoTarjeta) || 0))))}
+                    <button type="button" onClick={() => setMontoTransf(String(Math.max(0, subtotal - (parseFloat(montoTarjeta) || 0) - (parseFloat(montoFiado) || 0))))}
                       className="text-xs text-green-700 hover:underline">Resto</button>
                   </div>
                   <input type="number" min="0" value={montoTransf} onChange={e => setMontoTransf(e.target.value)}
@@ -373,13 +383,28 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"
                     placeholder="0" />
                 </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-medium text-gray-500">Fiado</label>
+                    <button type="button" onClick={() => setMontoFiado(String(Math.max(0, subtotal - (parseFloat(montoTarjeta) || 0) - (parseFloat(montoTransf) || 0))))}
+                      className="text-xs text-green-700 hover:underline">Resto</button>
+                  </div>
+                  <input type="number" min="0" value={montoFiado} onChange={e => setMontoFiado(e.target.value)}
+                    onWheel={e => e.currentTarget.blur()}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"
+                    placeholder="0" />
+                </div>
               </div>
               {excedeTotal ? (
-                <p className="text-xs text-red-600">Tarjeta + transferencia no pueden superar el total ({clp(subtotal)}).</p>
+                <p className="text-xs text-red-600">Tarjeta + transferencia + fiado no pueden superar el total ({clp(subtotal)}).</p>
               ) : (
                 <p className="text-sm text-gray-700">Efectivo a cobrar: <span className="font-semibold">{clp(efectivoACobrar)}</span></p>
               )}
             </div>
+          )}
+
+          {fiado > 0 && (
+            <SelectorCliente seleccionado={clienteFiado} onSeleccionar={setClienteFiado} montoFiado={fiado}/>
           )}
 
           {(medio === 'tarjeta' || medio === 'transferencia') && (

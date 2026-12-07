@@ -7,8 +7,8 @@ import { exportarReporteExcel } from '../../utils/excel'
 import api from '../../api/axios'
 import { clp, fechaHora } from '../../utils/formato'
 
-const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transf.' }
-const MEDIO_VENTA  = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', mixto: 'Mixto' }
+const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transf.', fiado: 'Fiado' }
+const MEDIO_VENTA  = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', mixto: 'Mixto', fiado: 'Fiado' }
 const INTERVALO_MS = 30000   // actualización automática cada 30 segundos (solo si el rango incluye hoy)
 const MAX_FILAS    = 300     // filas del historial en pantalla (el Excel lleva todas)
 
@@ -332,7 +332,7 @@ export default function Reportes() {
       </div>
 
       {porMedio && (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
           {['efectivo', 'tarjeta', 'transferencia'].map(m => (
             <div key={m} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
               <p className="text-xs text-gray-400">{m === 'transferencia' ? 'Transferencia' : NOMBRE_MEDIO[m]}</p>
@@ -341,6 +341,11 @@ export default function Reportes() {
               </p>
             </div>
           ))}
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+            <p className="text-xs text-gray-400">Fiado</p>
+            <p className="text-lg font-semibold text-amber-700 mt-0.5">{clp(porMedio.fiado || 0)}</p>
+            {Number(reporte?.abonos?.total) > 0 && <p className="text-xs text-green-700">Abonos recibidos {clp(reporte.abonos.total)}</p>}
+          </div>
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <p className="text-xs text-gray-400">Descuentos dados</p>
             <p className="text-lg font-semibold text-amber-700 mt-0.5">{clp(descuentos)}</p>

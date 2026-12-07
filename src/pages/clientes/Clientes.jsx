@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react'
-import { Plus, Search, Edit2, Trash2, Users } from 'lucide-react'
+import { Plus, Search, Edit2, Trash2, Users, Wallet } from 'lucide-react'
+import ModalCuenta from './ModalCuenta'
+import { useStore } from '../../store/useStore'
+import { clp } from '../../utils/formato'
 import api from '../../api/axios'
 
-const FORM_VACIO = { nombre:'', rut:'', email:'', telefono:'', direccion:'', giro:'' }
+const FORM_VACIO = { nombre:'', rut:'', email:'', telefono:'', direccion:'', giro:'', limite_credito: 0 }
 
 export default function Clientes() {
   const [clientes, setClientes]   = useState([])
@@ -11,6 +14,9 @@ export default function Clientes() {
   const [form, setForm]           = useState(FORM_VACIO)
   const [editId, setEditId]       = useState(null)
   const [tab, setTab]             = useState('clientes')
+  const [cuentaDe, setCuentaDe]   = useState(null)   // id del cliente con la cuenta abierta
+  const { user } = useStore()
+  const esAdmin = user?.rol === 'administrador'
   const [proveedores, setProveedores] = useState([])
   const [formProv, setFormProv]   = useState({ nombre:'', rut:'', email:'', telefono:'', direccion:'', contacto:'' })
   const [editProvId, setEditProvId] = useState(null)
@@ -42,7 +48,7 @@ export default function Clientes() {
 
   // Clientes
   const abrirNuevo  = () => { setForm(FORM_VACIO); setEditId(null); setModal(true) }
-  const abrirEditar = (c) => { setForm(c); setEditId(c.id); setModal(true) }
+  const abrirEditar = (c) => { setForm({ ...FORM_VACIO, ...Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v ?? ''])) }); setEditId(c.id); setModal(true) }
   const cerrar      = () => { setModal(false); setEditId(null) }
 
   /*const guardar = async () => {
@@ -73,9 +79,14 @@ export default function Clientes() {
 
   const eliminar = async (id) => {
     if (!confirm('¿Eliminar cliente?')) return
-    await api.delete(`/clientes/${id}`)
-    cargarClientes()
+    try {
+      await api.delete(`/clientes/${id}`)
+      cargarClientes()
+    } catch (err) {
+      alert(err.response?.data?.error || 'No se pudo eliminar')
+    }
   }
+  const totalFiado = clientes.reduce((s, c) => s + Math.max(0, Number(c.saldo) || 0), 0)
 
   // Proveedores
   const abrirNuevoProv  = () => { setFormProv({ nombre:'', rut:'', email:'', telefono:'', direccion:'', contacto:'' }); setEditProvId(null); setModalProv(true) }
@@ -128,6 +139,13 @@ export default function Clientes() {
       </div>
 
       {/* Tabla clientes */}
+      {tab === 'clientes' && totalFiado > 0 && (
+        <div className="flex items-center gap-2 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">
+          <Wallet size={16}/> Total por cobrar en fiado: <span className="font-semibold">{clp(totalFiado)}</span>
+          <span className="text-xs text-amber-700">· toca el monto de un cliente para ver su cuenta o registrar un abono</span>
+        </div>
+      )}
+
       {tab === 'clientes' && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
           <table className="w-full text-sm">
@@ -138,6 +156,7 @@ export default function Clientes() {
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Email</th>
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Teléfono</th>
                 <th className="text-left px-4 py-3 text-xs font-medium text-gray-500">Giro</th>
+                <th className="text-right px-4 py-3 text-xs font-medium text-gray-500">Fiado (debe)</th>
                 <th className="px-4 py-3"></th>
               </tr>
             </thead>
@@ -149,8 +168,15 @@ export default function Clientes() {
                   <td className="px-4 py-3 text-gray-500">{c.email || '-'}</td>
                   <td className="px-4 py-3 text-gray-500">{c.telefono || '-'}</td>
                   <td className="px-4 py-3 text-gray-500">{c.giro || '-'}</td>
+                  <td className="px-4 py-3 text-right">
+                    <button onClick={() => setCuentaDe(c.id)} className={`font-semibold hover:underline ${Number(c.saldo) > 0 ? 'text-red-600' : 'text-gray-400'}`}>
+                      {clp(Number(c.saldo) || 0)}
+                    </button>
+                    {Number(c.limite_credito) > 0 && <p className="text-[10px] text-gray-400">límite {clp(c.limite_credito)}</p>}
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex gap-1 justify-end">
+                      <button onClick={() => setCuentaDe(c.id)} title="Cuenta / fiado" className="p-1.5 rounded-lg hover:bg-green-50 text-green-600"><Wallet size={14}/></button>
                       <button onClick={() => abrirEditar(c)} className="p-1.5 rounded-lg hover:bg-blue-50 text-blue-500"><Edit2 size={14}/></button>
                       <button onClick={() => eliminar(c.id)} className="p-1.5 rounded-lg hover:bg-red-50 text-red-500"><Trash2 size={14}/></button>
                     </div>
@@ -245,6 +271,13 @@ export default function Clientes() {
                 <input value={form.giro} onChange={e => setForm(f=>({...f,giro:e.target.value}))}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200" placeholder="Comercio al por menor"/>
               </div>
+              <div className="col-span-2">
+                <label className="block text-xs font-medium text-gray-500 mb-1">Límite de fiado ($) · 0 = sin límite</label>
+                <input type="number" min="0" value={form.limite_credito} disabled={!esAdmin}
+                  onChange={e => setForm(f=>({...f,limite_credito:e.target.value}))} onWheel={e => e.currentTarget.blur()}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200 disabled:bg-gray-50" placeholder="Ej: 50000"/>
+                {!esAdmin && <p className="text-[11px] text-gray-400 mt-1">Solo el administrador puede cambiar el límite.</p>}
+              </div>
             </div>
             <div className="flex gap-3 mt-5">
               <button onClick={cerrar} className="flex-1 flex items-center justify-center px-4 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
@@ -253,6 +286,8 @@ export default function Clientes() {
           </div>
         </div>
       )}
+
+      {cuentaDe && <ModalCuenta clienteId={cuentaDe} onClose={() => setCuentaDe(null)} onCambio={cargarClientes}/>}
 
       {/* Modal proveedor */}
       {modalProv && (

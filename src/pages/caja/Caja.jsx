@@ -330,7 +330,8 @@ export default function Caja() {
               + (ingresos ? ` + ${clp(ingresos)} ingresos` : '')
               + (retiros ? ` − ${clp(retiros)} retiros` : '') },
           { label:'Tarjeta / Transf.',  value: clp(porMedio.tarjeta + porMedio.transferencia), color:'text-blue-600',
-            sub: `${clp(porMedio.tarjeta)} tarjeta · ${clp(porMedio.transferencia)} transf.` },
+            sub: `${clp(porMedio.tarjeta)} tarjeta · ${clp(porMedio.transferencia)} transf.`
+              + (porMedio.fiado ? ` · ${clp(porMedio.fiado)} fiado` : '') },
         ].map(s => (
           <div key={s.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <p className="text-xs text-gray-400 mb-1">{s.label}</p>
