@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useStore } from './store/useStore'
 import Layout from './components/layout/Layout'
 import Login from './pages/auth/Login'
@@ -16,11 +16,15 @@ import Alertas from './pages/alertas/Alertas'
 import DTE from './pages/dte/DTE'
 import Sucursales from './pages/sucursales/Sucursales'
 import Admin from './pages/admin/Admin'
+import Landing from './pages/landing/Landing'
 import { puedeVer, rutaInicio } from './utils/permisos'
 
 function PrivateRoute({ children }) {
   const { token } = useStore()
-  return token ? children : <Navigate to="/login" replace />
+  const { pathname } = useLocation()
+  if (token) return children
+  // Sin sesión: la portada muestra la página de venta; el resto pide iniciar sesión
+  return pathname === '/' ? <Landing /> : <Navigate to="/login" replace />
 }
 
 // Si el rol no tiene permiso para esta pantalla, lo manda a su pantalla de inicio
