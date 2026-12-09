@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Plus, Trash2, ShoppingBag, ChevronDown } from 'lucide-react'
 import api from '../../api/axios'
-import { clp } from '../../utils/formato'
+import { clp, leerNumero } from '../../utils/formato'
 
 export default function Compras() {
   const [compras, setCompras]         = useState([])
@@ -46,13 +46,16 @@ export default function Compras() {
 
   const agregarItem = () => {
     if (!itemForm.producto_id || !itemForm.cantidad || !itemForm.costo_unitario) return
+    const cant = leerNumero(itemForm.cantidad, { cantidad: true }), costo = leerNumero(itemForm.costo_unitario)
+    if (!(cant > 0)) return alert('La cantidad debe ser mayor a 0')
+    if (!(costo >= 0)) return alert('El costo no es válido')
     const prod = productos.find(p => p.id === parseInt(itemForm.producto_id))
     setItems(prev => [...prev, {
       producto_id: parseInt(itemForm.producto_id),
       producto_nombre: prod?.nombre || '',
       emoji: prod?.emoji || '📦',
-      cantidad: parseFloat(itemForm.cantidad),
-      costo_unitario: parseFloat(itemForm.costo_unitario),
+      cantidad: cant,
+      costo_unitario: costo,
     }])
     setItemForm({ producto_id: '', cantidad: '', costo_unitario: '' })
   }
@@ -70,7 +73,7 @@ export default function Compras() {
       setItems([])
       setForm({ proveedor_id: '', proveedor_nombre: '', numero_factura: '', observaciones: '' })
     } catch (err) {
-      alert('Error al registrar la compra')
+      alert(err.response?.data?.error || 'Error al registrar la compra')
     }
   }
 

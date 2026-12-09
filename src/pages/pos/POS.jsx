@@ -1,14 +1,12 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { Search, Plus, Minus, Trash2, CreditCard, X, ShoppingCart, Barcode, Tag } from 'lucide-react'
 import { useStore } from '../../store/useStore'
-import { clp, calcIVA, calcNeto, precioLabel, estadoStock, resumenCarro, textoDescuento } from '../../utils/formato'
+import { clp, calcIVA, calcNeto, precioLabel, estadoStock, resumenCarro, textoDescuento, leerNumero } from '../../utils/formato'
 import ModalCobro from './ModalCobro'
 import ModalDescuento from './ModalDescuento'
 import { getProductos } from '../../api/productos'
 import { getConfiguracion } from '../../api/config'
 import { leerConfigBalanza, leerEtiqueta, buscarPorPLU, cantidadEtiqueta } from '../../utils/balanza'
-
-const CATEGORIAS = ['Todos', 'Panaderia', 'Lacteos', 'Carniceria', 'Abarrotes', 'Bebidas', 'Verduras', 'Limpieza', 'otros']
 
 export default function POS() {
   const { carro, agregarProducto, cambiarCantidad, eliminarDelCarro, limpiarCarro, cajaAbierta,
@@ -82,6 +80,12 @@ export default function POS() {
     if (/^\d{8,}$/.test(codigo)) mostrarAviso('error', `Código ${codigo} no encontrado`)
   }
 
+  // Categorías: las que de verdad usan los productos del negocio (no una lista fija)
+  const categorias = useMemo(() => {
+    const usadas = [...new Set(productos.filter(p => p.activo && p.categoria).map(p => p.categoria))]
+    return ['Todos', ...usadas.sort((a, b) => a.localeCompare(b, 'es'))]
+  }, [productos])
+
   const prodsFiltrados = productos.filter(p => {
     if (!p.activo) return false
     const matchCat  = categoria === 'Todos' || p.categoria === categoria
@@ -101,8 +105,13 @@ export default function POS() {
     if (prod.tipo === 'kilo' || prod.tipo === 'peso') {
       const label  = prod.tipo === 'kilo' ? 'kg' : 'gramos'
       const defVal = prod.tipo === 'kilo' ? '0.5' : '250'
-      const cant   = parseFloat(prompt(`Cantidad en ${label} para "${prod.nombre}":`, defVal))
-      if (!cant || cant <= 0) return
+      const texto  = prompt(`Cantidad en ${label} para "${prod.nombre}" (puedes usar coma: 0,5):`, defVal)
+      if (texto === null) return                       // canceló
+      const cant   = leerNumero(texto, { cantidad: true })
+      if (!(cant > 0)) {
+        mostrarAviso('error', `"${texto}" no es una cantidad válida`)
+        return
+      }
       agregarProducto(prod, cant)
     } else {
       agregarProducto(prod, 1)
@@ -140,7 +149,7 @@ export default function POS() {
         )}
 
         <div className="flex gap-2 overflow-x-auto pb-1 flex-shrink-0">
-          {CATEGORIAS.map(cat => (
+          {categorias.map(cat => (
             <button key={cat} onClick={() => setCategoria(cat)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex-shrink-0
                 ${categoria === cat ? 'bg-green-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:border-green-300 hover:text-green-700'}`}>

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { X, FileText, Building2, Check, Banknote, CreditCard, ArrowLeftRight, Layers, Printer, BookOpen } from 'lucide-react'
 import SelectorCliente from './SelectorCliente'
 import { useStore, useCajaStore } from '../../store/useStore'
-import { clp, calcIVA, calcNeto, desgloseVuelto, labelDenom, totalItem, redondearEfectivo } from '../../utils/formato'
+import { clp, calcIVA, calcNeto, desgloseVuelto, labelDenom, totalItem, redondearEfectivo, leerNumero } from '../../utils/formato'
 import api from '../../api/axios'
 import { getConfiguracion } from '../../api/config'
 import { imprimirTicket, anchoTicket, setAnchoTicket, impresionAuto, setImpresionAuto } from '../../utils/ticket'
@@ -84,12 +84,12 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
 
   const iva      = calcIVA(subtotal)
   const neto     = calcNeto(subtotal)
-  const recibido = parseFloat(montoRecibido) || 0
+  const recibido = (leerNumero(montoRecibido) || 0)
 
   // Cuánto se paga sin efectivo y cuánto efectivo falta cobrar
-  const tarjeta  = medio === 'tarjeta' ? subtotal : medio === 'mixto' ? (parseFloat(montoTarjeta) || 0) : 0
-  const transf   = medio === 'transferencia' ? subtotal : medio === 'mixto' ? (parseFloat(montoTransf) || 0) : 0
-  const fiado    = medio === 'fiado' ? subtotal : medio === 'mixto' ? (parseFloat(montoFiado) || 0) : 0
+  const tarjeta  = medio === 'tarjeta' ? subtotal : medio === 'mixto' ? ((leerNumero(montoTarjeta) || 0)) : 0
+  const transf   = medio === 'transferencia' ? subtotal : medio === 'mixto' ? ((leerNumero(montoTransf) || 0)) : 0
+  const fiado    = medio === 'fiado' ? subtotal : medio === 'mixto' ? ((leerNumero(montoFiado) || 0)) : 0
   const noEfectivo      = tarjeta + transf + fiado
   const limiteFiado     = Number(clienteFiado?.limite_credito) || 0
   const fiadoExcede     = fiado > 0 && limiteFiado > 0 && (Number(clienteFiado?.saldo) || 0) + fiado > limiteFiado
@@ -389,7 +389,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-medium text-gray-500">Tarjeta</label>
-                    <button type="button" onClick={() => setMontoTarjeta(String(Math.max(0, subtotal - (parseFloat(montoTransf) || 0) - (parseFloat(montoFiado) || 0))))}
+                    <button type="button" onClick={() => setMontoTarjeta(String(Math.max(0, subtotal - ((leerNumero(montoTransf) || 0)) - ((leerNumero(montoFiado) || 0)))))}
                       className="text-xs text-green-700 hover:underline">Resto</button>
                   </div>
                   <input type="number" min="0" value={montoTarjeta} onChange={e => setMontoTarjeta(e.target.value)}
@@ -400,7 +400,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-medium text-gray-500">Transferencia</label>
-                    <button type="button" onClick={() => setMontoTransf(String(Math.max(0, subtotal - (parseFloat(montoTarjeta) || 0) - (parseFloat(montoFiado) || 0))))}
+                    <button type="button" onClick={() => setMontoTransf(String(Math.max(0, subtotal - ((leerNumero(montoTarjeta) || 0)) - ((leerNumero(montoFiado) || 0)))))}
                       className="text-xs text-green-700 hover:underline">Resto</button>
                   </div>
                   <input type="number" min="0" value={montoTransf} onChange={e => setMontoTransf(e.target.value)}
@@ -411,7 +411,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-medium text-gray-500">Fiado</label>
-                    <button type="button" onClick={() => setMontoFiado(String(Math.max(0, subtotal - (parseFloat(montoTarjeta) || 0) - (parseFloat(montoTransf) || 0))))}
+                    <button type="button" onClick={() => setMontoFiado(String(Math.max(0, subtotal - ((leerNumero(montoTarjeta) || 0)) - ((leerNumero(montoTransf) || 0)))))}
                       className="text-xs text-green-700 hover:underline">Resto</button>
                   </div>
                   <input type="number" min="0" value={montoFiado} onChange={e => setMontoFiado(e.target.value)}

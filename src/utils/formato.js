@@ -1,3 +1,15 @@
+// Lee un número escrito como en Chile: "0,5" o "0.5" → 0.5 · "1.250" (miles) → 1250 · "1.250,5" → 1250.5
+// Para cantidades (kilos) usa { cantidad: true }: ahí "1.250" significa 1,25 kg, no mil kilos.
+export const leerNumero = (texto, { cantidad = false } = {}) => {
+  if (typeof texto === 'number') return texto
+  let t = String(texto ?? '').trim().replace(/\s/g, '').replace(/\$/g, '')
+  if (!t) return NaN
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.')          // la coma es el decimal
+  else if (!cantidad && /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')   // montos: 1.250 → miles
+  const n = Number(t)
+  return Number.isFinite(n) ? n : NaN
+}
+
 export const clp = (n) => '$' + Math.round(n).toLocaleString('es-CL')
 export const clpNum = (n) => Math.round(n).toLocaleString('es-CL')
 export const calcIVA = (total) => Math.round(total * 19 / 119)
