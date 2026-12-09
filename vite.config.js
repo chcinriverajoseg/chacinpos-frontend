@@ -35,16 +35,8 @@ export default defineConfig({
         // La versión nueva toma control de las pestañas abiertas apenas se activa
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/chacinpos-backend\.onrender\.com\/api\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 },
-            }
-          }
-        ]
+        // La API no se guarda en el equipo (sin runtimeCaching): siempre datos frescos
+        // y nada queda guardado en un PC compartido después de cerrar sesión.
       }
     })
   ],

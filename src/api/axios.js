@@ -14,7 +14,6 @@ api.interceptors.request.use((config) => {
       const token = parsed?.state?.token
       if (token) {
         config.headers.Authorization = `Bearer ${token}`
-        console.log('Token enviado:', token.substring(0, 20) + '...')
       }
     }
   } catch (e) {

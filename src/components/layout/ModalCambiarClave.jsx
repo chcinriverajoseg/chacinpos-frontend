@@ -15,7 +15,7 @@ export default function ModalCambiarClave({ obligatorio = false, onClose, onCamb
 
   const guardar = async (e) => {
     e.preventDefault()
-    if (nueva.length < 6) return setError('La nueva contraseña debe tener al menos 6 caracteres')
+    if (nueva.length < 8) return setError('La nueva contraseña debe tener al menos 8 caracteres')
     if (nueva !== repetir) return setError('Las contraseñas nuevas no coinciden')
     if (nueva === actual) return setError('La nueva contraseña debe ser distinta a la actual')
     setEnviando(true); setError('')
@@ -65,7 +65,7 @@ export default function ModalCambiarClave({ obligatorio = false, onClose, onCamb
               </p>
             )}
             {campo(obligatorio ? 'Contraseña temporal' : 'Contraseña actual', actual, setActual, 'current-password')}
-            {campo('Nueva contraseña (mínimo 6 caracteres)', nueva, setNueva, 'new-password')}
+            {campo('Nueva contraseña (mínimo 8 caracteres)', nueva, setNueva, 'new-password')}
             {campo('Repite la nueva contraseña', repetir, setRepetir, 'new-password')}
             <button type="button" onClick={() => setVer(v => !v)} className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700">
               {ver ? <EyeOff size={13}/> : <Eye size={13}/>} {ver ? 'Ocultar' : 'Mostrar'} contraseñas

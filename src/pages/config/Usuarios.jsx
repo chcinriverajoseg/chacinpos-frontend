@@ -64,7 +64,7 @@ export default function Usuarios() {
   // Con contraseña escrita: se usa esa. Sin escribir nada: el sistema genera una temporal.
   // En ambos casos el usuario deberá cambiarla al entrar.
   const cambiarPassword = async (generar = false) => {
-    if (!generar && (!passForm.password || passForm.password.length < 6)) return alert('Mínimo 6 caracteres')
+    if (!generar && (!passForm.password || passForm.password.length < 8)) return alert('Mínimo 8 caracteres')
     try {
       const { data } = await api.put(`/usuarios/${passForm.id}/password`,
         generar ? { temporal: true } : { password: passForm.password, temporal: true })
@@ -207,7 +207,7 @@ export default function Usuarios() {
                   <label className="block text-xs font-medium text-gray-500 mb-1">Contraseña *</label>
                   <input type="password" value={form.password} onChange={e => setForm(f=>({...f,password:e.target.value}))}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"
-                    placeholder="Mínimo 6 caracteres"/>
+                    placeholder="Mínimo 8 caracteres"/>
                 </div>
               )}
               <div>
@@ -267,7 +267,7 @@ export default function Usuarios() {
               <input type="password" value={passForm.password}
                 onChange={e => setPassForm(f=>({...f,password:e.target.value}))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"
-                placeholder="Mínimo 6 caracteres"/>
+                placeholder="Mínimo 8 caracteres"/>
             </div>
             <div className="flex gap-3 mt-5">
               <button onClick={() => setModalPass(false)}
