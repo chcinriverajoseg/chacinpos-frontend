@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { X, FileText, Building2, Check, Banknote, CreditCard, ArrowLeftRight, Layers, Printer, BookOpen } from 'lucide-react'
 import SelectorCliente from './SelectorCliente'
 import { useStore, useCajaStore } from '../../store/useStore'
-import { clp, calcIVA, calcNeto, desgloseVuelto, labelDenom, totalItem } from '../../utils/formato'
+import { clp, calcIVA, calcNeto, desgloseVuelto, labelDenom, totalItem, redondearEfectivo } from '../../utils/formato'
 import api from '../../api/axios'
 import { getConfiguracion } from '../../api/config'
 import { imprimirTicket, anchoTicket, setAnchoTicket, impresionAuto, setImpresionAuto } from '../../utils/ticket'
@@ -16,6 +16,16 @@ const MEDIOS_PAGO = [
   { id: 'fiado',         label: 'Fiado',         icon: BookOpen },
   { id: 'mixto',         label: 'Mixto',         icon: Layers },
 ]
+// Identificador único de este cobro: si la señal se corta y el cajero reintenta,
+// el servidor reconoce la misma venta y no la registra dos veces.
+const nuevoIdOperacion = () => {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16)
+  })
+}
+
 const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', fiado: 'Fiado' }
 
 export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, onClose, onConfirm }) {
@@ -42,6 +52,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
   const [itemsVenta, setItemsVenta]       = useState([])   // líneas calculadas por el servidor
   const [ancho, setAncho]                 = useState(anchoTicket())
   const [auto, setAuto]                   = useState(impresionAuto())
+  const [idOperacion]                     = useState(nuevoIdOperacion)
 
   // Datos reales del negocio (Configuración) para el comprobante
   useEffect(() => {
@@ -83,8 +94,11 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
   const limiteFiado     = Number(clienteFiado?.limite_credito) || 0
   const fiadoExcede     = fiado > 0 && limiteFiado > 0 && (Number(clienteFiado?.saldo) || 0) + fiado > limiteFiado
   const excedeTotal     = noEfectivo > subtotal
-  const efectivoACobrar = Math.max(0, subtotal - noEfectivo)
-  const usaEfectivo     = efectivoACobrar > 0
+  const efectivoExacto  = Math.max(0, subtotal - noEfectivo)
+  // Redondeo legal del efectivo: se cobra a la decena; la boleta mantiene el total exacto
+  const efectivoACobrar = redondearEfectivo(efectivoExacto)
+  const redondeoEf      = efectivoACobrar - efectivoExacto
+  const usaEfectivo     = efectivoExacto > 0
   const vuelto   = usaEfectivo ? recibido - efectivoACobrar : 0
   const desgloseVueltoBilletes = vuelto > 0 ? desgloseVuelto(vuelto) : []
 
@@ -109,6 +123,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
 
     try {
       const res = await api.post('/ventas', {
+        id_operacion: idOperacion,
         tipo: tipoDoc,
         items: carro,
         descuento_total: descuentoTotal || null,
@@ -151,7 +166,8 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
       if (impresionAuto()) imprimir(ventaNueva, res.data.items || [], res.data.pagos || [])
     } catch (err) {
       console.error('Error registrando venta:', err)
-      alert(err.response?.data?.error || 'Error al registrar la venta. Intenta de nuevo.')
+      alert(err.response?.data?.error ||
+        'No se pudo confirmar la venta (revisa la conexión). Vuelve a presionar el botón: si ya se había registrado, no se duplicará.')
     }
     setLoading(false)
   }
@@ -232,6 +248,9 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
                 {pagosVenta.map(p => (
                   <p key={p.medio} className="text-gray-500">{NOMBRE_MEDIO[p.medio] || p.medio}: {clp(p.monto)}</p>
                 ))}
+                {Number(ventaData?.redondeo) !== 0 && ventaData?.redondeo != null && (
+                  <p className="text-gray-400">Redondeo efectivo: {Number(ventaData.redondeo) > 0 ? '+' : '-'}{clp(Math.abs(Number(ventaData.redondeo)))}</p>
+                )}
                 {usaEfectivo && recibido > 0 && <p className="text-gray-400">Efectivo recibido: {clp(recibido)}</p>}
                 {vuelto > 0  && <p className="text-green-600 font-sans font-medium">Vuelto: {clp(vuelto)}</p>}
               </div>
@@ -343,6 +362,12 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
             <div className="flex justify-between text-xl font-bold text-gray-900">
               <span>Total</span><span className="text-green-600">{clp(subtotal)}</span>
             </div>
+            {medio === 'efectivo' && redondeoEf !== 0 && (
+              <div className="flex justify-between text-sm font-semibold text-gray-800 mt-2 pt-2 border-t border-gray-200">
+                <span>A pagar en efectivo <span className="text-xs font-normal text-gray-400">(redondeo {redondeoEf > 0 ? '+' : '-'}{clp(Math.abs(redondeoEf))}, Ley 20.956)</span></span>
+                <span>{clp(efectivoACobrar)}</span>
+              </div>
+            )}
           </div>
 
           <div>
@@ -398,7 +423,9 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
               {excedeTotal ? (
                 <p className="text-xs text-red-600">Tarjeta + transferencia + fiado no pueden superar el total ({clp(subtotal)}).</p>
               ) : (
-                <p className="text-sm text-gray-700">Efectivo a cobrar: <span className="font-semibold">{clp(efectivoACobrar)}</span></p>
+                <p className="text-sm text-gray-700">Efectivo a cobrar: <span className="font-semibold">{clp(efectivoACobrar)}</span>
+                  {redondeoEf !== 0 && <span className="text-xs text-gray-400"> (redondeo {redondeoEf > 0 ? '+' : '-'}{clp(Math.abs(redondeoEf))})</span>}
+                </p>
               )}
             </div>
           )}

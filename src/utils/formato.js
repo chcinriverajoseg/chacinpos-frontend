@@ -3,7 +3,7 @@ export const clpNum = (n) => Math.round(n).toLocaleString('es-CL')
 export const calcIVA = (total) => Math.round(total * 19 / 119)
 export const calcNeto = (total) => total - calcIVA(total)
 
-const DENOMINACIONES = [50000, 20000, 10000, 5000, 2000, 1000, 500, 100]
+const DENOMINACIONES = [50000, 20000, 10000, 5000, 2000, 1000, 500, 100, 50, 10]
 export const desgloseVuelto = (monto) => {
   let resto = Math.round(monto)
   const resultado = []
@@ -15,6 +15,14 @@ export const desgloseVuelto = (monto) => {
     }
   })
   return resultado
+}
+
+// Ley 20.956: el pago en efectivo se redondea a la decena (1–5 baja, 6–9 sube).
+// El total de la boleta no cambia; solo lo que se recibe en efectivo. (Mismo cálculo que el servidor.)
+export const redondearEfectivo = (monto) => {
+  const m = Math.round(monto)
+  const resto = m % 10
+  return resto <= 5 ? m - resto : m + (10 - resto)
 }
 
 export const labelDenom = (d) => {

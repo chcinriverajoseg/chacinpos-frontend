@@ -272,7 +272,7 @@ export default function Clientes() {
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200" placeholder="Comercio al por menor"/>
               </div>
               <div className="col-span-2">
-                <label className="block text-xs font-medium text-gray-500 mb-1">Límite de fiado ($) · 0 = sin límite</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Límite de fiado ($) · 0 = solo el administrador puede fiarle</label>
                 <input type="number" min="0" value={form.limite_credito} disabled={!esAdmin}
                   onChange={e => setForm(f=>({...f,limite_credito:e.target.value}))} onWheel={e => e.currentTarget.blur()}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200 disabled:bg-gray-50" placeholder="Ej: 50000"/>

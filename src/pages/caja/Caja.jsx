@@ -327,6 +327,7 @@ export default function Caja() {
             sub: `${resumen?.transacciones ?? 0} ventas` },
           { label:'Efectivo esperado',  value: clp(efectivoEsperado), color:'text-green-700',
             sub: `Fondo + ${clp(porMedio.efectivo)} en efectivo`
+              + (resumen?.redondeo ? ` ${resumen.redondeo > 0 ? '+' : '−'} ${clp(Math.abs(resumen.redondeo))} redondeo` : '')
               + (ingresos ? ` + ${clp(ingresos)} ingresos` : '')
               + (retiros ? ` − ${clp(retiros)} retiros` : '') },
           { label:'Tarjeta / Transf.',  value: clp(porMedio.tarjeta + porMedio.transferencia), color:'text-blue-600',

@@ -41,6 +41,7 @@ export function htmlTicket({ negocio = {}, venta = {}, items = [], pagos = [], a
   const descuento = Math.round(Number(venta.descuento) || 0)
   const vuelto    = Math.round(Number(venta.vuelto) || 0)
   const recibido  = Math.round(Number(venta.recibido) || 0)
+  const redondeo  = Math.round(Number(venta.redondeo) || 0)
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Ticket ${esc(venta.folio)}</title>
 <style>
@@ -84,6 +85,7 @@ export function htmlTicket({ negocio = {}, venta = {}, items = [], pagos = [], a
   <div class="fila total"><span>TOTAL</span><span>${peso(venta.total)}</span></div>
   <div class="linea"></div>
   ${pagos.map(p => `<div class="fila"><span>${NOMBRE_MEDIO[p.medio] || esc(p.medio)}</span><span>${peso(p.monto)}</span></div>`).join('')}
+  ${redondeo !== 0 ? `<div class="fila chico"><span>Redondeo efectivo (Ley 20.956)</span><span>${redondeo > 0 ? '+' : '-'}${peso(Math.abs(redondeo))}</span></div>` : ''}
   ${recibido > 0 ? `<div class="fila chico"><span>Efectivo recibido</span><span>${peso(recibido)}</span></div>` : ''}
   ${vuelto > 0 ? `<div class="fila b"><span>Vuelto</span><span>${peso(vuelto)}</span></div>` : ''}
   <div class="linea"></div>

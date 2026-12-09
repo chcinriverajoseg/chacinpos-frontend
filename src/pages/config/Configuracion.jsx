@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import ConfigBalanza from './ConfigBalanza'
+import ConfigCaja from './ConfigCaja'
 import { Building2, Save, CheckCircle, UserCog, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../../store/useStore'
@@ -204,6 +205,7 @@ export default function Configuracion() {
         )}
       </form>
 
+      <ConfigCaja configuracion={form} esAdmin={esAdmin}/>
       <ConfigBalanza configuracion={form} esAdmin={esAdmin}/>
     </div>
   )

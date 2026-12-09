@@ -222,10 +222,12 @@ export default function Inventario() {
                   placeholder="0"/>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Stock inicial</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">{editId ? 'Stock actual' : 'Stock inicial'}</label>
                 <input type="number" value={form.stock} onChange={e => setForm(f=>({...f,stock:e.target.value}))}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"
+                  disabled={!!editId}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200 disabled:bg-gray-50 disabled:text-gray-400"
                   placeholder="0"/>
+                {editId && <p className="text-[11px] text-gray-400 mt-1">Para cambiarlo usa el ícono de historial → Merma o Ajuste.</p>}
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-500 mb-1">Stock mínimo alerta</label>
