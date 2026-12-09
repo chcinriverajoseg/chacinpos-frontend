@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { DollarSign, AlertTriangle, TrendingUp, TrendingDown, CheckCircle, XCircle, ArrowDownCircle, ArrowUpCircle, X } from 'lucide-react'
-import { useStore, useCajaStore } from '../../store/useStore'
+import { useStore } from '../../store/useStore'
 import { clp, labelDenom } from '../../utils/formato'
 import api from '../../api/axios'
 
@@ -102,7 +102,6 @@ function ModalAjuste({ efectivoActual, onClose, onGuardado }) {
 
 export default function Caja() {
   const { cajaAbierta, abrirCaja, cerrarCaja, fondoInicial, cajaId } = useStore()
-  const { resetCaja } = useCajaStore()
   const [movimientos, setMovimientos] = useState([])   // billetes de las ventas del turno (servidor)
   const [ajustes, setAjustes]         = useState([])   // retiros e ingresos de efectivo
   const [modalAjuste, setModalAjuste] = useState(false)
@@ -203,7 +202,6 @@ export default function Caja() {
       setArqueo({ ...res.data, fondo_inicial: fondoTurno })
       setResumen(null)
       setTurnoServidor(null)
-      resetCaja()
       cerrarCaja()
       setFondoForm({})
       setConteoReal({})

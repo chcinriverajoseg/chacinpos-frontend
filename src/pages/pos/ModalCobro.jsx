@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { X, FileText, Building2, Check, Banknote, CreditCard, ArrowLeftRight, Layers, Printer, BookOpen } from 'lucide-react'
 import SelectorCliente from './SelectorCliente'
-import { useStore, useCajaStore } from '../../store/useStore'
+import { useStore } from '../../store/useStore'
 import { clp, calcIVA, calcNeto, desgloseVuelto, labelDenom, totalItem, redondearEfectivo, leerNumero } from '../../utils/formato'
 import api from '../../api/axios'
 import { getConfiguracion } from '../../api/config'
@@ -30,7 +30,6 @@ const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 
 
 export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, onClose, onConfirm }) {
   const { negocio, user } = useStore()
-  const { registrarPago, folioActual } = useCajaStore()
 
   const [tipoDoc, setTipoDoc]             = useState('boleta')
   const [cliNombre, setCliNombre]         = useState('')
@@ -144,19 +143,6 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
         billetes_vuelto: usaEfectivo ? desgloseVueltoBilletes : [],
       })
 
-      // Registrar en store local también
-      // Solo los billetes de efectivo pasan por la caja
-      registrarPago(usaEfectivo ? billetesRecibidos : [], usaEfectivo ? desgloseVueltoBilletes : [], {
-        ...res.data.venta,
-        tipo: tipoDoc,
-        items: carro,
-        total: subtotal,
-        neto,
-        iva,
-        recibido: usaEfectivo ? recibido : 0,
-        vuelto: Math.max(0, vuelto),
-        cliente: { nombre: cliNombre || 'Consumidor final' },
-      })
       setPagosVenta(res.data.pagos || [])
       setItemsVenta(res.data.items || [])
 
@@ -173,7 +159,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
   }
 
   if (paso === 'documento') {
-    const folio = ventaData?.folio || folioActual
+    const folio = ventaData?.folio
     return (
       <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
         <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
