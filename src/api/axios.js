@@ -26,7 +26,11 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    // Un login con clave incorrecta también responde 401: ahí no hay que recargar la página
+    const esLogin = String(error.config?.url || '').includes('/auth/login')
+    if (error.response?.status === 401 && !esLogin) {
+      // El motivo (plan vencido, negocio suspendido, usuario desactivado) se muestra en el login
+      try { sessionStorage.setItem('chacinpos-aviso', error.response.data?.error || '') } catch {}
       localStorage.removeItem('chacinpos-storage')
       window.location.href = '/login'
     }

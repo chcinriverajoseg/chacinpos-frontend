@@ -5,6 +5,7 @@ import { useStore } from '../../store/useStore'
 import { clp, calcIVA, calcNeto, desgloseVuelto, labelDenom, totalItem, redondearEfectivo, leerNumero } from '../../utils/formato'
 import api from '../../api/axios'
 import { getConfiguracion } from '../../api/config'
+import { usePlan } from '../../utils/plan'
 import { imprimirTicket, anchoTicket, setAnchoTicket, impresionAuto, setImpresionAuto } from '../../utils/ticket'
 
 const BILLETES_RAPIDOS = [50000, 20000, 10000, 5000, 2000, 1000, 500]
@@ -29,6 +30,9 @@ const nuevoIdOperacion = () => {
 const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', fiado: 'Fiado' }
 
 export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, onClose, onConfirm }) {
+  // El plan Básico no incluye fiado: no se ofrece como medio de pago
+  const conFiado = usePlan().incluye('fiado')
+  const medios = MEDIOS_PAGO.filter(m => conFiado || m.id !== 'fiado')
   const { negocio, user } = useStore()
 
   const [tipoDoc, setTipoDoc]             = useState('boleta')
@@ -358,8 +362,8 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
 
           <div>
             <p className="text-xs font-medium text-gray-500 mb-2">Medio de pago</p>
-            <div className="grid grid-cols-5 gap-2">
-              {MEDIOS_PAGO.map(({ id, label, icon: Icon }) => (
+            <div className={`grid ${medios.length === 5 ? 'grid-cols-5' : 'grid-cols-4'} gap-2`}>
+              {medios.map(({ id, label, icon: Icon }) => (
                 <button key={id} onClick={() => { setMedio(id); limpiarMonto() }}
                   className={`flex flex-col items-center gap-1 py-2 rounded-xl border text-xs font-medium transition-colors
                     ${medio === id ? 'bg-green-50 border-green-500 text-green-800' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
@@ -371,7 +375,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
 
           {medio === 'mixto' && (
             <div className="space-y-2">
-              <div className="grid grid-cols-3 gap-2">
+              <div className={`grid ${conFiado ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}>
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-medium text-gray-500">Tarjeta</label>
@@ -394,7 +398,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"
                     placeholder="0" />
                 </div>
-                <div>
+                {conFiado && <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-medium text-gray-500">Fiado</label>
                     <button type="button" onClick={() => setMontoFiado(String(Math.max(0, subtotal - ((leerNumero(montoTarjeta) || 0)) - ((leerNumero(montoTransf) || 0)))))}
@@ -404,7 +408,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
                     onWheel={e => e.currentTarget.blur()}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"
                     placeholder="0" />
-                </div>
+                </div>}
               </div>
               {excedeTotal ? (
                 <p className="text-xs text-red-600">Tarjeta + transferencia + fiado no pueden superar el total ({clp(subtotal)}).</p>

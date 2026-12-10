@@ -7,6 +7,7 @@ import { getConfiguracion } from '../../api/config'
 import api from '../../api/axios'
 import { puedeVer } from '../../utils/permisos'
 import AvisoActualizacion from './AvisoActualizacion'
+import { linkWhatsApp } from '../../utils/plan'
 import ModalCambiarClave from './ModalCambiarClave'
 
 const WHATSAPP_DEMO = 'https://wa.me/56944019952?text=' + encodeURIComponent('Hola, probé la demo de ChacinPOS y quiero usarlo en mi negocio.')
@@ -28,7 +29,7 @@ const NAV = [
 ]
 
 export default function Layout() {
-  const { sidebarOpen, toggleSidebar, user, logout, negocio, cajaAbierta, setNegocio, setUser, token, abrirCaja, cerrarCaja } = useStore()
+  const { sidebarOpen, toggleSidebar, user, logout, negocio, cajaAbierta, setNegocio, setUser, token, abrirCaja, cerrarCaja, plan, setPlan } = useStore()
   const [modalClave, setModalClave] = useState(false)
   const claveObligatoria = Boolean(user?.debe_cambiar_clave)
   const navigate = useNavigate()
@@ -57,6 +58,11 @@ export default function Layout() {
   }, [location.pathname, user?.rol])
 
 
+
+  // Plan del negocio: qué incluye y cuándo vence
+  useEffect(() => {
+    api.get('/auth/plan').then(res => setPlan(res.data)).catch(() => {})
+  }, [location.pathname])
 
   // Nombre real del negocio (Configuración) para el menú lateral
   useEffect(() => {
@@ -174,6 +180,20 @@ export default function Layout() {
           <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs sm:text-sm text-amber-900 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <span>Estás en la <strong>demo</strong>: una carnicería de ejemplo. Prueba todo con confianza, los datos se reinician solos.</span>
             <a href={WHATSAPP_DEMO} target="_blank" rel="noopener noreferrer" className="font-semibold text-green-700 underline">Quiero ChacinPOS en mi negocio</a>
+          </div>
+        )}
+        {plan && !plan.demo && user?.rol === 'administrador' && plan.dias_restantes !== null && plan.dias_restantes <= 5 && (
+          <div className={`border-b px-4 py-2 text-xs sm:text-sm flex flex-wrap items-center justify-center gap-x-3 gap-y-1 ${plan.dias_restantes < 0 ? 'bg-red-50 border-red-200 text-red-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+            <span>
+              {plan.dias_restantes > 0 && <>Tu plan {plan.nombre} vence el <strong>{plan.vence}</strong> (en {plan.dias_restantes} {plan.dias_restantes === 1 ? 'día' : 'días'}).</>}
+              {plan.dias_restantes === 0 && <>Tu plan {plan.nombre} vence <strong>hoy</strong>.</>}
+              {plan.dias_restantes < 0 && (() => {
+                // Se bloquea cuando pasan los días de gracia completos
+                const quedan = plan.dias_gracia + plan.dias_restantes + 1
+                return <>Tu plan venció el <strong>{plan.vence}</strong>. Si no se renueva, el sistema se bloqueará {quedan <= 1 ? 'mañana' : `en ${quedan} días`}.</>
+              })()}
+            </span>
+            <a href={linkWhatsApp(`Hola, quiero renovar mi plan de ChacinPOS (${negocio.nombre || 'mi negocio'}).`)} target="_blank" rel="noopener noreferrer" className="font-semibold text-green-700 underline">Renovar por WhatsApp</a>
           </div>
         )}
         <main className="flex-1 overflow-auto">

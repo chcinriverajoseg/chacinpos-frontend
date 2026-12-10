@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { X, TrendingDown, ClipboardCheck, History } from 'lucide-react'
 import api from '../../api/axios'
 import { clp, fechaHora } from '../../utils/formato'
+import { usePlan } from '../../utils/plan'
 
 const MOTIVOS_MERMA = ['Hueso y grasa (despostado)', 'Vencido', 'Dañado / mal estado', 'Consumo interno', 'Pérdida / robo']
 const ETIQUETA = {
@@ -17,7 +18,9 @@ const ETIQUETA = {
 
 // Mermas, ajuste por conteo e historial de movimientos de un producto
 export default function ModalStock({ producto, onClose, onCambio }) {
-  const [tab, setTab]           = useState('merma')
+  // Plan Básico: solo el ajuste por conteo (mermas e historial son del plan Pro)
+  const conMermas = usePlan().incluye('mermas')
+  const [tab, setTab]           = useState(conMermas ? 'merma' : 'ajuste')
   const [cantidad, setCantidad] = useState('')
   const [motivo, setMotivo]     = useState('')
   const [error, setError]       = useState('')
@@ -89,7 +92,8 @@ export default function ModalStock({ producto, onClose, onCambio }) {
         </div>
 
         <div className="px-6 flex gap-1 border-b border-gray-100">
-          {[['merma', 'Registrar merma', TrendingDown], ['ajuste', 'Ajuste por conteo', ClipboardCheck], ['historial', 'Historial', History]].map(([id, label, Icon]) => (
+          {[['merma', 'Registrar merma', TrendingDown], ['ajuste', 'Ajuste por conteo', ClipboardCheck], ['historial', 'Historial', History]]
+            .filter(([id]) => conMermas || id === 'ajuste').map(([id, label, Icon]) => (
             <button key={id} onClick={() => cambiarTab(id)}
               className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium border-b-2 -mb-px
                 ${tab === id ? 'border-green-600 text-green-700' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>

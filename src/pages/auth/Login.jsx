@@ -10,7 +10,14 @@ export default function Login() {
   const [email, setEmail]       = useState('')
   const [password, setPassword] = useState('')
   const [showPass, setShowPass] = useState(false)
-  const [error, setError]       = useState('')
+  // Si la sesión se cerró por un motivo (plan vencido, negocio suspendido...), se muestra aquí
+  const [error, setError]       = useState(() => {
+    try {
+      const aviso = sessionStorage.getItem('chacinpos-aviso') || ''
+      sessionStorage.removeItem('chacinpos-aviso')
+      return aviso
+    } catch { return '' }
+  })
   const [loading, setLoading]   = useState(false)
   const [olvido, setOlvido]     = useState(false)
   const { setUser } = useStore()

@@ -7,8 +7,10 @@ import ModalDescuento from './ModalDescuento'
 import { getProductos } from '../../api/productos'
 import { getConfiguracion } from '../../api/config'
 import { leerConfigBalanza, leerEtiqueta, buscarPorPLU, cantidadEtiqueta } from '../../utils/balanza'
+import { usePlan } from '../../utils/plan'
 
 export default function POS() {
+  const { incluye } = usePlan()
   const { carro, agregarProducto, cambiarCantidad, eliminarDelCarro, limpiarCarro, cajaAbierta,
           setDescuentoItem, descuentoTotal, setDescuentoTotal } = useStore()
   const [productos, setProductos] = useState([])
@@ -50,7 +52,7 @@ export default function POS() {
 
     // 1) Etiqueta de balanza
     const etiqueta = leerEtiqueta(codigo, cfgBalanza)
-    if (etiqueta) {
+    if (etiqueta && incluye('balanza')) {
       if (!etiqueta.valido) return mostrarAviso('error', 'Etiqueta mal leída. Vuelve a escanearla.')
       const prod = buscarPorPLU(activos, etiqueta.plu)
       if (!prod) return mostrarAviso('error', `No hay producto con código ${Number(etiqueta.plu)}. Revisa el código en Inventario.`)
@@ -71,6 +73,9 @@ export default function POS() {
       }
       return handleAgregar(exacto)
     }
+
+    // Etiqueta de balanza en un plan que no las incluye
+    if (etiqueta) return mostrarAviso('error', 'Leer etiquetas de balanza es parte del plan Pro.')
 
     // 3) Si la búsqueda deja un solo producto, se agrega ese
     if (prodsFiltrados.length === 1) {

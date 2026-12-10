@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { ShieldCheck, Plus, RefreshCw, LogOut, Copy, CheckCircle, X, Store, Pause, Play, KeyRound } from 'lucide-react'
+import { ShieldCheck, Plus, RefreshCw, LogOut, Copy, CheckCircle, X, Store, Pause, Play, KeyRound, Wallet } from 'lucide-react'
 
 // Panel del dueño de ChacinPOS: crear negocios (clientes), ver su uso y suspenderlos.
 // Usa la clave SUPERADMIN_KEY del servidor. No usa la sesión de los negocios.
@@ -7,7 +7,120 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
 const CLAVE = 'chacinpos-admin-key'
 const clp = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL')
 const fecha = (d) => d ? new Date(d).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'
-const PLANES = [['basico', 'Básico · $19.990'], ['pro', 'Pro · $29.990'], ['multi', 'Multi-sucursal · $49.990']]
+const PLANES = [['basico', 'Básico · $9.990 + IVA'], ['pro', 'Pro · $14.990 + IVA']]
+const PRECIO_NETO = { basico: 9990, pro: 14990 }
+const conIVA = (neto) => Math.round(neto * 1.19)
+const DIAS_GRACIA = 5
+// 'AAAA-MM-DD' → 'DD-MM-AAAA' (sin pasar por Date, para que no cambie el día por la zona horaria)
+const fechaDia = (iso) => iso ? iso.split('-').reverse().join('-') : '—'
+
+// Estado del pago según los días que faltan para el vencimiento
+function estadoPago(n) {
+  const d = n.dias_restantes
+  if (d === null || d === undefined) return { texto: 'Sin fecha', clase: 'bg-gray-100 text-gray-600' }
+  if (d < -DIAS_GRACIA) return { texto: 'Bloqueado por no pago', clase: 'bg-red-100 text-red-700' }
+  if (d < 0)  return { texto: `Vencido · ${DIAS_GRACIA + d + 1} días de gracia`, clase: 'bg-orange-100 text-orange-700' }
+  if (d <= 5) return { texto: d === 0 ? 'Vence hoy' : `Vence en ${d} ${d === 1 ? 'día' : 'días'}`, clase: 'bg-amber-100 text-amber-800' }
+  return { texto: 'Al día', clase: 'bg-green-50 text-green-700' }
+}
+
+// Registrar un pago (extiende el vencimiento) y ver los pagos anteriores
+function ModalPago({ negocio, clave, onClose, onGuardado }) {
+  const [meses, setMeses] = useState(1)
+  const [monto, setMonto] = useState(String(conIVA(PRECIO_NETO[negocio.plan] || 0)))
+  const [nota, setNota]   = useState('')
+  const [fecha, setFecha] = useState(negocio.pagado_hasta || '')
+  const [pagos, setPagos] = useState(null)
+  const [error, setError] = useState('')
+  const [ok, setOk]       = useState('')
+  const [enviando, setEnviando] = useState(false)
+
+  const cargarPagos = () => pedir(`/negocios/${negocio.id}/pagos`, clave).then(d => setPagos(d.pagos)).catch(() => setPagos([]))
+  useEffect(() => { cargarPagos() }, [])
+  const elegirMeses = (m) => { setMeses(m); setMonto(String(conIVA(PRECIO_NETO[negocio.plan] || 0) * m)) }
+
+  const registrar = async () => {
+    const valor = Number(String(monto).replace(/\./g, ''))
+    if (!Number.isInteger(valor) || valor < 0) return setError('Monto no válido')
+    setEnviando(true); setError(''); setOk('')
+    try {
+      const d = await pedir(`/negocios/${negocio.id}/pagos`, clave, { method: 'POST', body: JSON.stringify({ meses, monto: valor, nota }) })
+      setOk(`Pago registrado. Ahora está pagado hasta el ${fechaDia(d.pagado_hasta)}.`)
+      setFecha(d.pagado_hasta); setNota('')
+      cargarPagos(); onGuardado()
+    } catch (err) { setError(err.message) } finally { setEnviando(false) }
+  }
+  const corregirFecha = async () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return setError('Elige una fecha')
+    setError(''); setOk('')
+    try {
+      await pedir(`/negocios/${negocio.id}`, clave, { method: 'PATCH', body: JSON.stringify({ pagado_hasta: fecha }) })
+      setOk(`Fecha de vencimiento cambiada al ${fechaDia(fecha)}.`); onGuardado()
+    } catch (err) { setError(err.message) }
+  }
+
+  const input = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200'
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-start">
+          <div>
+            <h2 className="text-base font-semibold text-gray-900">Pagos · {negocio.nombre}</h2>
+            <p className="text-xs text-gray-500">Plan {negocio.plan === 'basico' ? 'Básico' : 'Pro'} · pagado hasta {fechaDia(negocio.pagado_hasta)}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X size={18}/></button>
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <label className="text-xs text-gray-500">Meses pagados</label>
+            <div className="grid grid-cols-4 gap-2 mt-1">
+              {[1, 3, 6, 12].map(m => (
+                <button key={m} onClick={() => elegirMeses(m)}
+                  className={`py-2 rounded-lg border text-sm ${meses === m ? 'bg-green-50 border-green-500 text-green-800 font-medium' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+                  {m} {m === 1 ? 'mes' : 'meses'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="text-xs text-gray-500">Monto recibido (con IVA)</label><input value={monto} onChange={e => setMonto(e.target.value)} inputMode="numeric" className={input}/></div>
+            <div><label className="text-xs text-gray-500">Nota</label><input value={nota} onChange={e => setNota(e.target.value)} className={input} placeholder="Transferencia, efectivo…"/></div>
+          </div>
+          <p className="text-xs text-gray-500">Si paga dentro de los {DIAS_GRACIA} días de gracia, los meses se suman desde el vencimiento anterior. Si estaba bloqueado, desde hoy.</p>
+          <button onClick={registrar} disabled={enviando} className="w-full bg-green-600 hover:bg-green-700 text-white font-medium px-4 py-2 rounded-lg text-sm disabled:opacity-50">
+            {enviando ? 'Registrando…' : `Registrar pago de ${meses} ${meses === 1 ? 'mes' : 'meses'}`}
+          </button>
+        </div>
+
+        {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
+        {ok && <p className="text-sm text-green-700 bg-green-50 px-3 py-2 rounded-lg">{ok}</p>}
+
+        <details className="text-sm">
+          <summary className="cursor-pointer text-gray-600">Corregir la fecha de vencimiento a mano</summary>
+          <div className="flex gap-2 mt-2">
+            <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} className={input}/>
+            <button onClick={corregirFecha} className="px-4 py-2 border border-gray-200 rounded-lg text-sm hover:bg-gray-50">Guardar</button>
+          </div>
+        </details>
+
+        <div>
+          <p className="text-xs font-medium text-gray-500 mb-2">Pagos anteriores</p>
+          {pagos === null ? <p className="text-xs text-gray-400">Cargando…</p>
+            : pagos.length === 0 ? <p className="text-xs text-gray-400">Aún no hay pagos registrados.</p>
+            : <div className="divide-y divide-gray-100 border border-gray-100 rounded-lg">
+                {pagos.map(p => (
+                  <div key={p.id} className="px-3 py-2 flex justify-between text-xs">
+                    <span className="text-gray-600">{p.fecha} · {p.meses} {p.meses === 1 ? 'mes' : 'meses'} (hasta {p.hasta}){p.nota ? ` · ${p.nota}` : ''}</span>
+                    <span className="font-semibold text-gray-900">{clp(p.monto)}</span>
+                  </div>
+                ))}
+              </div>}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 async function pedir(ruta, clave, opciones = {}) {
   const r = await fetch(`${API}/admin${ruta}`, {
@@ -41,7 +154,7 @@ function NuevoNegocio({ clave, onClose, onCreado }) {
     }
   }
 
-  const mensaje = creado ? `¡Bienvenido a ChacinPOS!\n\nEntra en: https://chacinpos-frontend.vercel.app\nCorreo: ${creado.administrador.email}\nContraseña temporal: ${creado.clave_temporal}\n\nAl entrar te pedirá crear tu propia contraseña.` : ''
+  const mensaje = creado ? `¡Bienvenido a ChacinPOS!\n\nEntra en: https://chacinpos-frontend.vercel.app\nCorreo: ${creado.administrador.email}\nContraseña temporal: ${creado.clave_temporal}\n\nAl entrar te pedirá crear tu propia contraseña.\nTu primer mes es gratis: hasta el ${fechaDia(String(creado.negocio.pagado_hasta || '').slice(0, 10))}.` : ''
   const input = 'w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200'
 
   return (
@@ -74,7 +187,7 @@ function NuevoNegocio({ clave, onClose, onCreado }) {
               <select value={form.plan} onChange={set('plan')} className={input}>{PLANES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
             </div>
           </div>
-          <p className="text-xs text-gray-500">Se crea con su configuración, la sucursal "Casa matriz" y el usuario administrador con una contraseña temporal.</p>
+          <p className="text-xs text-gray-500">Se crea con su configuración, la sucursal "Casa matriz" y el usuario administrador con una contraseña temporal. El primer mes es gratis.</p>
           {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
           <div className="flex gap-2 justify-end">
             <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-lg">Cancelar</button>
@@ -93,6 +206,7 @@ export default function Admin() {
   const [error, setError]       = useState('')
   const [cargando, setCargando] = useState(false)
   const [nuevo, setNuevo]       = useState(false)
+  const [pagoDe, setPagoDe]     = useState(null)
 
   const cargar = async (k = clave) => {
     setCargando(true); setError('')
@@ -147,7 +261,8 @@ export default function Admin() {
   )
 
   const activos = negocios.filter(n => n.activo)
-  const ingresoMensual = activos.reduce((s, n) => s + ({ basico: 19990, pro: 29990, multi: 49990 }[n.plan] || 0), 0)
+  const ingresoMensual = activos.reduce((s, n) => s + (PRECIO_NETO[n.plan] || 0), 0)
+  const porCobrar = activos.filter(n => n.dias_restantes !== null && n.dias_restantes <= 5).length
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -162,8 +277,8 @@ export default function Admin() {
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[['Negocios activos', activos.length], ['Suspendidos', negocios.length - activos.length],
-            ['Ingreso mensual (según plan)', clp(ingresoMensual)], ['Ventas de clientes (30 días)', clp(negocios.reduce((s, n) => s + Number(n.total_30d || 0), 0))]]
+          {[['Negocios activos', activos.length], ['Por vencer o vencidos', porCobrar],
+            ['Ingreso mensual (neto, según plan)', clp(ingresoMensual)], ['Ventas de clientes (30 días)', clp(negocios.reduce((s, n) => s + Number(n.total_30d || 0), 0))]]
             .map(([l, v]) => (
               <div key={l} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
                 <p className="text-xs text-gray-400">{l}</p><p className="text-xl font-bold text-gray-900 mt-1">{v}</p>
@@ -179,6 +294,7 @@ export default function Admin() {
                 <th className="text-left px-4 py-3 font-medium">Negocio</th>
                 <th className="text-left px-4 py-3 font-medium">Administrador</th>
                 <th className="text-left px-4 py-3 font-medium">Plan</th>
+                <th className="text-left px-4 py-3 font-medium">Pagado hasta</th>
                 <th className="text-right px-4 py-3 font-medium">Usuarios</th>
                 <th className="text-right px-4 py-3 font-medium">Productos</th>
                 <th className="text-right px-4 py-3 font-medium">Ventas 30 días</th>
@@ -206,6 +322,17 @@ export default function Admin() {
                       {PLANES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
                   </td>
+                  <td className="px-4 py-3">
+                    {(() => { const e = estadoPago(n); return (
+                      <div className="space-y-1">
+                        <p className="text-xs text-gray-700">{fechaDia(n.pagado_hasta)}</p>
+                        <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full ${e.clase}`}>{e.texto}</span>
+                        <button onClick={() => setPagoDe(n)} className="flex items-center gap-1 text-[11px] text-green-700 hover:underline">
+                          <Wallet size={11}/> Registrar pago
+                        </button>
+                      </div>
+                    ) })()}
+                  </td>
                   <td className="px-4 py-3 text-right">{n.usuarios}</td>
                   <td className="px-4 py-3 text-right">{n.productos}</td>
                   <td className="px-4 py-3 text-right"><span className="font-semibold">{clp(n.total_30d)}</span><br/><span className="text-xs text-gray-400">{n.ventas_30d} ventas</span></td>
@@ -222,9 +349,10 @@ export default function Admin() {
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-gray-400">Toca "Activo" para suspender un negocio (por ejemplo, si no pagó): sus usuarios no podrán entrar. Vuelve a tocar para reactivarlo. No se borra ningún dato.</p>
+        <p className="text-xs text-gray-400">Cada negocio se bloquea solo {DIAS_GRACIA} días después de su vencimiento y se desbloquea al registrar el pago. Toca "Activo" para suspenderlo a mano. No se borra ningún dato.</p>
       </div>
       {nuevo && <NuevoNegocio clave={clave} onClose={() => setNuevo(false)} onCreado={() => cargar()}/>}
+      {pagoDe && <ModalPago negocio={pagoDe} clave={clave} onClose={() => setPagoDe(null)} onGuardado={() => cargar()}/>}
     </div>
   )
 }

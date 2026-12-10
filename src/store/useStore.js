@@ -9,7 +9,11 @@ export const useStore = create(
       user: null,
       token: null,
       setUser: (user, token) => set({ user, token }),
-      logout: () => set({ user: null, token: null, carro: [], descuentoTotal: null }),
+      logout: () => set({ user: null, token: null, carro: [], descuentoTotal: null, plan: null }),
+
+      // Plan del negocio (qué incluye y cuándo vence), lo manda el servidor
+      plan: null,
+      setPlan: (plan) => set({ plan }),
 
       // Carro
       carro: [],

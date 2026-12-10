@@ -4,10 +4,13 @@ import ModalCuenta from './ModalCuenta'
 import { useStore } from '../../store/useStore'
 import { clp } from '../../utils/formato'
 import api from '../../api/axios'
+import { usePlan } from '../../utils/plan'
 
 const FORM_VACIO = { nombre:'', rut:'', email:'', telefono:'', direccion:'', giro:'', limite_credito: 0 }
 
 export default function Clientes() {
+  // Plan Básico: sin fiado (se siguen viendo las deudas antiguas para registrar abonos)
+  const conFiado = usePlan().incluye('fiado')
   const [clientes, setClientes]   = useState([])
   const [busqueda, setBusqueda]   = useState('')
   const [modal, setModal]         = useState(false)
@@ -271,13 +274,13 @@ export default function Clientes() {
                 <input value={form.giro} onChange={e => setForm(f=>({...f,giro:e.target.value}))}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200" placeholder="Comercio al por menor"/>
               </div>
-              <div className="col-span-2">
+              {conFiado && <div className="col-span-2">
                 <label className="block text-xs font-medium text-gray-500 mb-1">Límite de fiado ($) · 0 = solo el administrador puede fiarle</label>
                 <input type="number" min="0" value={form.limite_credito} disabled={!esAdmin}
                   onChange={e => setForm(f=>({...f,limite_credito:e.target.value}))} onWheel={e => e.currentTarget.blur()}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200 disabled:bg-gray-50" placeholder="Ej: 50000"/>
                 {!esAdmin && <p className="text-[11px] text-gray-400 mt-1">Solo el administrador puede cambiar el límite.</p>}
-              </div>
+              </div>}
             </div>
             <div className="flex gap-3 mt-5">
               <button onClick={cerrar} className="flex-1 flex items-center justify-center px-4 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>

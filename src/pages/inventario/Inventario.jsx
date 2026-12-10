@@ -4,12 +4,14 @@ import ModalStock from './ModalStock'
 import ModalImportar from './ModalImportar'
 import { getProductos, crearProducto, actualizarProducto, eliminarProducto } from '../../api/productos'
 import { clp, estadoStock, contarAlertasStock } from '../../utils/formato'
+import { usePlan, avisoPro } from '../../utils/plan'
 
 const CATEGORIAS = ['Panaderia','Lacteos','Carniceria','Abarrotes','Bebidas','Verduras','Limpieza','Otro']
 const TIPOS      = [{ value:'unidad', label:'Por unidad' },{ value:'kilo', label:'Por kilo' },{ value:'peso', label:'Por peso (gr)' }]
 const PROD_VACIO = { nombre:'', codigo:'', categoria:'Abarrotes', tipo:'unidad', precio:'', costo:'', stock:'', stockMin:'5', emoji:'📦', activo:true }
 
 export default function Inventario() {
+  const conExcel = usePlan().incluye('excel')
   const [productos, setProductos] = useState([])
   const [busqueda, setBusqueda]   = useState('')
   const [modal, setModal]         = useState(false)
@@ -95,9 +97,10 @@ export default function Inventario() {
             className="w-full px-3 py-2 pl-9 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200"
             placeholder="Buscar producto, código o categoría..."/>
         </div>
-        <button onClick={() => setImportar(true)}
+        <button onClick={() => conExcel ? setImportar(true) : avisoPro('Importar productos desde Excel')}
           className="flex items-center gap-2 px-4 py-2 border border-gray-200 hover:bg-gray-50 text-gray-700 font-medium rounded-lg text-sm transition-colors">
           <FileSpreadsheet size={16}/> Importar Excel
+          {!conExcel && <span className="text-[10px] font-semibold bg-green-100 text-green-800 px-1.5 py-0.5 rounded">PRO</span>}
         </button>
         <button onClick={abrirNuevo}
           className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg text-sm transition-colors">

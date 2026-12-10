@@ -6,6 +6,7 @@ import { imprimirTicket } from '../../utils/ticket'
 import { exportarReporteExcel } from '../../utils/excel'
 import api from '../../api/axios'
 import { clp, fechaHora } from '../../utils/formato'
+import { usePlan, avisoPro } from '../../utils/plan'
 
 const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transf.', fiado: 'Fiado' }
 const MEDIO_VENTA  = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', mixto: 'Mixto', fiado: 'Fiado' }
@@ -49,6 +50,7 @@ const foto = (resumen, porMedio, ventas) => ({
 })
 
 export default function Reportes() {
+  const conExcel = usePlan().incluye('excel')
   const [preset, setPreset]             = useState('hoy')
   const [rango, setRango]               = useState(rangoPreset('hoy'))
   const [reporte, setReporte]           = useState(null)
@@ -260,9 +262,10 @@ export default function Reportes() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {aviso && <span className="text-xs text-gray-500 max-w-xs">{aviso}</span>}
-          <button onClick={exportar} disabled={exportando || !reporte}
+          <button onClick={() => conExcel ? exportar() : avisoPro('Exportar reportes a Excel')} disabled={exportando || !reporte}
             className="flex items-center gap-2 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium disabled:opacity-60">
             <Download size={14}/>{exportando ? 'Generando…' : 'Exportar a Excel'}
+            {!conExcel && <span className="text-[10px] font-semibold bg-white/25 px-1.5 py-0.5 rounded">PRO</span>}
           </button>
           <button onClick={() => cargarDatos({ manual: true })} disabled={actualizando}
             className="flex items-center gap-2 px-3 py-1.5 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-60">
