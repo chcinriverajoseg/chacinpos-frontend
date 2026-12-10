@@ -17,6 +17,8 @@ import DTE from './pages/dte/DTE'
 import Sucursales from './pages/sucursales/Sucursales'
 import Admin from './pages/admin/Admin'
 import Landing from './pages/landing/Landing'
+import Terminos from './pages/legal/Terminos'
+import Privacidad from './pages/legal/Privacidad'
 import { puedeVer, rutaInicio } from './utils/permisos'
 
 function PrivateRoute({ children }) {
@@ -45,6 +47,9 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         {/* Panel del dueño de ChacinPOS (usa SUPERADMIN_KEY, no la sesión) */}
         <Route path="/admin" element={<Admin />} />
+        {/* Páginas legales, públicas */}
+        <Route path="/terminos" element={<Terminos />} />
+        <Route path="/privacidad" element={<Privacidad />} />
         <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
           <Route index element={<Inicio />} />
           <Route path="dashboard" element={<ConPermiso ruta="/dashboard"><Dashboard /></ConPermiso>} />

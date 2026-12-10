@@ -50,7 +50,8 @@ const foto = (resumen, porMedio, ventas) => ({
 })
 
 export default function Reportes() {
-  const conExcel = usePlan().incluye('excel')
+  const { incluye } = usePlan()
+  const conExcel = incluye('excel')
   const [preset, setPreset]             = useState('hoy')
   const [rango, setRango]               = useState(rangoPreset('hoy'))
   const [reporte, setReporte]           = useState(null)
@@ -226,6 +227,9 @@ export default function Reportes() {
   const porCajero     = reporte?.por_cajero || []
   const mermas        = reporte?.mermas || []
   const totalMermas   = mermas.reduce((s, m) => s + Number(m.costo || 0), 0)
+  // Plan Básico: sin fiado ni mermas. Si el período trae datos antiguos (de cuando era Pro), se siguen mostrando
+  const mostrarFiado  = incluye('fiado')  || Number(porMedio?.fiado) > 0 || Number(reporte?.abonos?.total) > 0
+  const mostrarMermas = incluye('mermas') || mermas.length > 0
   const totalVentas   = parseFloat(resumen?.total || 0)
   const totalNeto     = parseFloat(resumen?.neto || 0)
   const totalIva      = parseFloat(resumen?.iva || 0)
@@ -335,7 +339,7 @@ export default function Reportes() {
       </div>
 
       {porMedio && (
-        <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
+        <div className={`grid grid-cols-2 ${mostrarFiado ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-4`}>
           {['efectivo', 'tarjeta', 'transferencia'].map(m => (
             <div key={m} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
               <p className="text-xs text-gray-400">{m === 'transferencia' ? 'Transferencia' : NOMBRE_MEDIO[m]}</p>
@@ -344,11 +348,11 @@ export default function Reportes() {
               </p>
             </div>
           ))}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+          {mostrarFiado && <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <p className="text-xs text-gray-400">Fiado</p>
             <p className="text-lg font-semibold text-amber-700 mt-0.5">{clp(porMedio.fiado || 0)}</p>
             {Number(reporte?.abonos?.total) > 0 && <p className="text-xs text-green-700">Abonos recibidos {clp(reporte.abonos.total)}</p>}
-          </div>
+          </div>}
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <p className="text-xs text-gray-400">Descuentos dados</p>
             <p className="text-lg font-semibold text-amber-700 mt-0.5">{clp(descuentos)}</p>
@@ -483,7 +487,7 @@ export default function Reportes() {
             )}
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+          {mostrarMermas && <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <h2 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
               <TrendingDown size={15} className="text-red-600"/> Mermas
               {totalMermas > 0 && <span className="ml-auto text-sm font-semibold text-red-600">{clp(totalMermas)} a costo</span>}
@@ -503,7 +507,7 @@ export default function Reportes() {
                 ))}
               </div>
             )}
-          </div>
+          </div>}
 
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <h2 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">

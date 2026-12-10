@@ -307,6 +307,8 @@ export default function Landing() {
           <div className="flex items-center gap-5">
             <a href={linkWhatsApp(MSG_INFO)} target="_blank" rel="noopener noreferrer" className="hover:text-gray-800">WhatsApp</a>
             <a href="mailto:josegregoriochacin@gmail.com" className="hover:text-gray-800">Correo</a>
+            <Link to="/terminos" className="hover:text-gray-800">Términos</Link>
+            <Link to="/privacidad" className="hover:text-gray-800">Privacidad</Link>
             <Link to="/login" className="hover:text-gray-800">Ingresar</Link>
           </div>
         </div>

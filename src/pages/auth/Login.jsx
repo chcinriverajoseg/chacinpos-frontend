@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { ShoppingCart, Eye, EyeOff, Lock, User } from 'lucide-react'
 import { useStore } from '../../store/useStore'
 import api from '../../api/axios'
@@ -100,7 +100,11 @@ export default function Login() {
         <div className="text-center mt-4">
           <BotonDemo texto="¿Solo quieres mirar? Probar la demo" className="!px-3 !py-1.5 text-sm text-green-700 hover:bg-green-50" />
         </div>
-        <p className="text-center text-xs text-gray-400 mt-6">ChacinPOS v1.0 · Hecho en Chile 🇨🇱</p>
+        <p className="text-center text-xs text-gray-400 mt-6">
+          ChacinPOS v1.0 · Hecho en Chile 🇨🇱 ·{' '}
+          <Link to="/terminos" className="hover:text-gray-600 underline">Términos</Link> ·{' '}
+          <Link to="/privacidad" className="hover:text-gray-600 underline">Privacidad</Link>
+        </p>
       </div>
     </div>
   )
