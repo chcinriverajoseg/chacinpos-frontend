@@ -4,7 +4,8 @@ import { useStore } from '../../store/useStore'
 import { clp, labelDenom } from '../../utils/formato'
 import api from '../../api/axios'
 
-const BILLETES = [50000, 20000, 10000, 5000, 2000, 1000, 500, 100]
+// Incluye las monedas de $50 y $10: con el redondeo del efectivo los montos terminan en 0
+const BILLETES = [50000, 20000, 10000, 5000, 2000, 1000, 500, 100, 50, 10]
 const MOTIVOS = {
   retiro:  ['Pago a proveedor', 'Retiro del dueño', 'Compra de insumos', 'Depósito en banco'],
   ingreso: ['Sencillo para vuelto', 'Aporte del dueño', 'Devolución de proveedor'],
