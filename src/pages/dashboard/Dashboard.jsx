@@ -80,7 +80,7 @@ export default function Dashboard() {
     { label:'Ventas hoy',     value: clp(totalHoy),    sub:`${transHoy} transacciones`,           icon: TrendingUp,  color:'text-green-600',  bg:'bg-green-50'  },
     { label:'Utilidad hoy',   value: clp(utilidadDia), sub:'margen bruto',                        icon: DollarSign,  color:'text-blue-600',   bg:'bg-blue-50'   },
     { label:'Ventas del mes', value: clp(totalMes),    sub:`${datos?.mes?.transacciones || 0} transacciones`, icon: ShoppingCart, color:'text-purple-600', bg:'bg-purple-50' },
-    { label:'Alertas stock',  value: stockBajo + sinStock, sub:`${sinStock} sin stock`,           icon: Package,     color: stockBajo > 0 ? 'text-red-600' : 'text-green-600', bg: stockBajo > 0 ? 'bg-red-50' : 'bg-green-50' },
+    { label:'Alertas stock',  value: stockBajo + sinStock, sub:`${sinStock} sin stock`,           icon: Package,     color: stockBajo + sinStock > 0 ? 'text-red-600' : 'text-green-600', bg: stockBajo + sinStock > 0 ? 'bg-red-50' : 'bg-green-50' },
   ]
 
   return (

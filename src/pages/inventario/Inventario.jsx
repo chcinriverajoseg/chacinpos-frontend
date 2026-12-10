@@ -16,6 +16,7 @@ export default function Inventario() {
   const [form, setForm]           = useState(PROD_VACIO)
   const [editId, setEditId]       = useState(null)
   const [importar, setImportar]   = useState(false)
+  const [cargando, setCargando]   = useState(true)
   const [stockDe, setStockDe]     = useState(null)   // producto para mermas / ajuste / historial
 
   useEffect(() => { cargarProductos() }, [])
@@ -24,6 +25,7 @@ export default function Inventario() {
     getProductos()
       .then(res => setProductos(res.data.productos))
       .catch(err => console.error('Error:', err))
+      .finally(() => setCargando(false))
   }
 
   const prods = productos.filter(p =>
@@ -167,7 +169,7 @@ export default function Inventario() {
         {prods.length === 0 && (
           <div className="flex flex-col items-center py-16 text-gray-300">
             <Package size={36} className="mb-2 opacity-40"/>
-            <p className="text-sm">No se encontraron productos</p>
+            <p className="text-sm">{cargando ? 'Cargando productos…' : 'No se encontraron productos'}</p>
           </div>
         )}
       </div>
