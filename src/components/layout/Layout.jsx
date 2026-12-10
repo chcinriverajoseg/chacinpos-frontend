@@ -4,9 +4,12 @@ import { ShoppingCart, Package, DollarSign, BarChart2, Settings, LogOut, Menu, B
 import { useStore } from '../../store/useStore'
 import { getAlertasStock } from '../../api/productos'
 import { getConfiguracion } from '../../api/config'
+import api from '../../api/axios'
 import { puedeVer } from '../../utils/permisos'
 import AvisoActualizacion from './AvisoActualizacion'
 import ModalCambiarClave from './ModalCambiarClave'
+
+const WHATSAPP_DEMO = 'https://wa.me/56944019952?text=' + encodeURIComponent('Hola, probé la demo de ChacinPOS y quiero usarlo en mi negocio.')
 
 
 const NAV = [
@@ -25,7 +28,7 @@ const NAV = [
 ]
 
 export default function Layout() {
-  const { sidebarOpen, toggleSidebar, user, logout, negocio, cajaAbierta, setNegocio, setUser, token } = useStore()
+  const { sidebarOpen, toggleSidebar, user, logout, negocio, cajaAbierta, setNegocio, setUser, token, abrirCaja, cerrarCaja } = useStore()
   const [modalClave, setModalClave] = useState(false)
   const claveObligatoria = Boolean(user?.debe_cambiar_clave)
   const navigate = useNavigate()
@@ -39,6 +42,19 @@ export default function Layout() {
       .then(res => setAlertas((Number(res.data.bajos) || 0) + (Number(res.data.sin_stock) || 0)))
       .catch(() => setAlertas(0))
   }, [location.pathname])
+
+  // Estado de la caja según el servidor (antes solo se actualizaba al entrar a la pantalla Caja:
+  // en otro equipo o recién iniciada la sesión aparecía "Caja cerrada" aunque hubiera turno abierto)
+  useEffect(() => {
+    if (!['administrador', 'cajero'].includes(user?.rol)) return
+    api.get('/turnos/activo')
+      .then(res => {
+        const t = res.data?.turno
+        if (t) abrirCaja(Number(t.fondo_inicial) || 0, t.id)
+        else cerrarCaja()
+      })
+      .catch(() => {})
+  }, [location.pathname, user?.rol])
 
 
 
@@ -154,6 +170,12 @@ export default function Layout() {
             <Bell size={18} />
           </button>
         </header>
+        {user?.demo && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs sm:text-sm text-amber-900 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <span>Estás en la <strong>demo</strong>: una carnicería de ejemplo. Prueba todo con confianza, los datos se reinician solos.</span>
+            <a href={WHATSAPP_DEMO} target="_blank" rel="noopener noreferrer" className="font-semibold text-green-700 underline">Quiero ChacinPOS en mi negocio</a>
+          </div>
+        )}
         <main className="flex-1 overflow-auto">
           <AvisoActualizacion />
           <Outlet />

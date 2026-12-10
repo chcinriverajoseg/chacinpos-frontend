@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import BotonDemo from '../../components/BotonDemo'
 import {
   ShoppingCart, Scale, BookUser, Trash2, Wallet, BarChart3, FileSpreadsheet,
   Users, ShieldCheck, Smartphone, Check, MessageCircle, ChevronDown, ScanLine,
@@ -171,13 +172,10 @@ export default function Landing() {
               Todo desde el computador o la tablet que ya tienes.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3">
-              <BotonWhatsApp />
-              <a href="#precios"
-                className="inline-flex items-center justify-center gap-2 border border-gray-200 hover:bg-gray-50 font-semibold px-5 py-3 rounded-xl">
-                Ver precios
-              </a>
+              <BotonDemo className="bg-green-600 hover:bg-green-700 text-white" />
+              <BotonWhatsApp texto="Escríbenos" className="!bg-white !text-green-700 border border-green-200 hover:!bg-green-50" />
             </div>
-            <p className="mt-4 text-sm text-gray-500">Primer mes gratis · Sin contrato · Te ayudamos a cargar tus productos</p>
+            <p className="mt-4 text-sm text-gray-500">Prueba la demo sin registrarte · Primer mes gratis · Sin contrato</p>
           </div>
           <MockPOS />
         </div>
@@ -293,10 +291,13 @@ export default function Landing() {
           <p className="mt-3 text-green-50 max-w-xl mx-auto">
             Te mostramos ChacinPOS por videollamada o en tu local, sin compromiso.
           </p>
-          <a href={linkWhatsApp(MSG_DEMO)} target="_blank" rel="noopener noreferrer"
-            className="mt-7 inline-flex items-center justify-center gap-2 bg-white text-green-800 hover:bg-green-50 font-semibold px-6 py-3 rounded-xl">
-            <MessageCircle size={18} /> Pedir una demostración
-          </a>
+          <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
+            <BotonDemo texto="Probar la demo ahora" className="bg-white text-green-800 hover:bg-green-50" />
+            <a href={linkWhatsApp(MSG_DEMO)} target="_blank" rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 border border-green-300 text-white hover:bg-green-600 font-semibold px-6 py-3 rounded-xl">
+              <MessageCircle size={18} /> Pedir una demostración
+            </a>
+          </div>
         </div>
       </section>
 

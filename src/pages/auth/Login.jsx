@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ShoppingCart, Eye, EyeOff, Lock, User } from 'lucide-react'
 import { useStore } from '../../store/useStore'
 import api from '../../api/axios'
+import BotonDemo from '../../components/BotonDemo'
 import { rutaInicio } from '../../utils/permisos'
 
 export default function Login() {
@@ -88,6 +89,9 @@ export default function Login() {
                 : 'Ingresar'}
             </button>
           </form>
+        </div>
+        <div className="text-center mt-4">
+          <BotonDemo texto="¿Solo quieres mirar? Probar la demo" className="!px-3 !py-1.5 text-sm text-green-700 hover:bg-green-50" />
         </div>
         <p className="text-center text-xs text-gray-400 mt-6">ChacinPOS v1.0 · Hecho en Chile 🇨🇱</p>
       </div>
