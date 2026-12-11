@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { DollarSign, AlertTriangle, TrendingUp, TrendingDown, CheckCircle, XCircle, ArrowDownCircle, ArrowUpCircle, X } from 'lucide-react'
 import { useStore } from '../../store/useStore'
+import { pendientesDe } from '../../utils/offline'
 import { clp, labelDenom } from '../../utils/formato'
 import api from '../../api/axios'
 
@@ -146,6 +147,13 @@ export default function Caja() {
 
   useEffect(() => { if (tab === 'cierre') cargarResumen() }, [tab])
 
+  // Cuando llegan al sistema las ventas hechas sin conexión, se actualizan los totales
+  useEffect(() => {
+    const recargar = () => cargarResumen()
+    window.addEventListener('chacinpos-sincronizado', recargar)
+    return () => window.removeEventListener('chacinpos-sincronizado', recargar)
+  }, [])
+
   const fondoTotal = BILLETES.reduce((s, d) => s + d * (parseInt(fondoForm[d]) || 0), 0)
   const totalReal  = BILLETES.reduce((s, d) => s + d * (parseInt(conteoReal[d]) || 0), 0)
 
@@ -190,6 +198,14 @@ export default function Caja() {
   }
 
   const handleCerrarCaja = async () => {
+    // Las ventas hechas sin internet tienen que estar en el sistema antes del arqueo
+    const pendientes = pendientesDe(useStore.getState().user?.id)
+    if (pendientes.length > 0) {
+      const una = pendientes.length === 1
+      return alert(`Hay ${pendientes.length} ${una ? 'venta hecha' : 'ventas hechas'} sin conexión que aún no ${una ? 'llega' : 'llegan'} al sistema. `
+        + 'Espera a que se envíen (aviso arriba de la pantalla) antes de cerrar la caja, para que el arqueo cuadre.')
+    }
+    if (!navigator.onLine) return alert('Para cerrar la caja se necesita conexión a internet.')
     if (!confirm('¿Cerrar caja? Se guardará el arqueo del turno.')) return
     if (totalReal <= 0) return alert('Cuenta el efectivo real antes de cerrar')
     setCargando(true)
@@ -323,7 +339,7 @@ export default function Caja() {
         {[
           { label:'Fondo inicial',      value: clp(fondoTurno),       color:'text-gray-600' },
           { label:'Ventas del turno',   value: clp(totalVentas),      color:'text-green-600',
-            sub: `${resumen?.transacciones ?? 0} ventas` },
+            sub: `${resumen?.transacciones ?? 0} ${Number(resumen?.transacciones) === 1 ? 'venta' : 'ventas'}` },
           { label:'Efectivo esperado',  value: clp(efectivoEsperado), color:'text-green-700',
             sub: `Fondo + ${clp(porMedio.efectivo)} en efectivo`
               + (resumen?.redondeo ? ` ${resumen.redondeo > 0 ? '+' : '−'} ${clp(Math.abs(resumen.redondeo))} redondeo` : '')

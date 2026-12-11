@@ -8,6 +8,7 @@ import { getProductos } from '../../api/productos'
 import { getConfiguracion } from '../../api/config'
 import { leerConfigBalanza, leerEtiqueta, buscarPorPLU, cantidadEtiqueta } from '../../utils/balanza'
 import { usePlan } from '../../utils/plan'
+import { guardarCatalogo, leerCatalogo } from '../../utils/offline'
 
 export default function POS() {
   const { incluye } = usePlan()
@@ -31,9 +32,21 @@ export default function POS() {
   }
 
   useEffect(() => {
+    // Los productos se guardan en el equipo para poder vender si se corta internet
+    const negocioId = useStore.getState().user?.negocio_id
     getProductos()
-      .then(res => setProductos(res.data.productos))
-      .catch(err => console.error('Error cargando productos:', err))
+      .then(res => {
+        setProductos(res.data.productos)
+        guardarCatalogo(negocioId, res.data.productos)
+      })
+      .catch(err => {
+        console.error('Error cargando productos:', err)
+        const guardado = leerCatalogo(negocioId)
+        if (guardado?.productos?.length) {
+          setProductos(guardado.productos)
+          mostrarAviso('error', 'Sin conexión: usando los productos guardados en este equipo')
+        }
+      })
       .finally(() => setCargando(false))
     getConfiguracion()
       .then(res => setCfgBalanza(leerConfigBalanza(res.data.configuracion || {})))

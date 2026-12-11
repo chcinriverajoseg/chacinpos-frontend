@@ -10,6 +10,7 @@ import AvisoActualizacion from './AvisoActualizacion'
 import { linkWhatsApp } from '../../utils/plan'
 import { registrarInteres } from '../../utils/embudo'
 import ModalCambiarClave from './ModalCambiarClave'
+import BarraConexion from './BarraConexion'
 
 const WHATSAPP_DEMO = 'https://wa.me/56944019952?text=' + encodeURIComponent('Hola, probé la demo de ChacinPOS y quiero usarlo en mi negocio.')
 
@@ -197,6 +198,7 @@ export default function Layout() {
             <a href={linkWhatsApp(`Hola, quiero renovar mi plan de ChacinPOS (${negocio.nombre || 'mi negocio'}).`)} target="_blank" rel="noopener noreferrer" className="font-semibold text-green-700 underline">Renovar por WhatsApp</a>
           </div>
         )}
+        <BarraConexion/>
         <main className="flex-1 overflow-auto">
           <AvisoActualizacion />
           <Outlet />

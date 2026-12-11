@@ -6,6 +6,8 @@ import { clp, calcIVA, calcNeto, desgloseVuelto, labelDenom, totalItem, redondea
 import api from '../../api/axios'
 import { getConfiguracion } from '../../api/config'
 import { usePlan } from '../../utils/plan'
+import { useEnLinea } from '../../utils/useConexion'
+import { agregarPendiente, esErrorDeRed, folioProvisional, guardarConfigLocal, leerConfigLocal } from '../../utils/offline'
 import { imprimirTicket, anchoTicket, setAnchoTicket, impresionAuto, setImpresionAuto } from '../../utils/ticket'
 
 const BILLETES_RAPIDOS = [50000, 20000, 10000, 5000, 2000, 1000, 500]
@@ -32,7 +34,9 @@ const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 
 export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, onClose, onConfirm }) {
   // El plan Básico no incluye fiado: no se ofrece como medio de pago
   const conFiado = usePlan().incluye('fiado')
-  const medios = MEDIOS_PAGO.filter(m => conFiado || m.id !== 'fiado')
+  // Sin internet: un solo medio (efectivo, tarjeta o transferencia) y solo boleta
+  const enLinea = useEnLinea()
+  const medios = MEDIOS_PAGO.filter(m => (conFiado || m.id !== 'fiado') && (enLinea || !['fiado', 'mixto'].includes(m.id)))
   const { negocio, user } = useStore()
 
   const [tipoDoc, setTipoDoc]             = useState('boleta')
@@ -57,11 +61,21 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
   const [auto, setAuto]                   = useState(impresionAuto())
   const [idOperacion]                     = useState(nuevoIdOperacion)
 
+  // Si se corta internet con el cobro abierto, se vuelve a una opción que funciona sin conexión
+  useEffect(() => {
+    if (enLinea) return
+    if (['mixto', 'fiado'].includes(medio)) setMedio('efectivo')
+    if (tipoDoc === 'factura') setTipoDoc('boleta')
+  }, [enLinea])
+
   // Datos reales del negocio (Configuración) para el comprobante
   useEffect(() => {
     getConfiguracion()
-      .then(res => setConfig(res.data.configuracion || null))
-      .catch(() => setConfig(null))
+      .then(res => {
+        setConfig(res.data.configuracion || null)
+        guardarConfigLocal(user?.negocio_id, res.data.configuracion || null)
+      })
+      .catch(() => setConfig(leerConfigLocal(user?.negocio_id)))
   }, [])
 
   const datosNegocio = {
@@ -124,8 +138,7 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
     billetesSelec.forEach(d => { conteoEntrada[d] = (conteoEntrada[d] || 0) + 1 })
     const billetesRecibidos = Object.entries(conteoEntrada).map(([d, c]) => ({ denominacion: parseInt(d), cantidad: c }))
 
-    try {
-      const res = await api.post('/ventas', {
+    const cuerpo = {
         id_operacion: idOperacion,
         tipo: tipoDoc,
         items: carro,
@@ -145,7 +158,48 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
         cliente: { nombre: cliNombre || (fiado > 0 ? clienteFiado?.nombre : '') || 'Consumidor final', rut: cliRut, giro: cliGiro, direccion: cliDir },
         billetes_recibidos: usaEfectivo ? billetesRecibidos : [],
         billetes_vuelto: usaEfectivo ? desgloseVueltoBilletes : [],
+    }
+
+    // Venta guardada en el equipo para enviarla cuando vuelva internet
+    const guardarSinConexion = () => {
+      const permitido = tipoDoc === 'boleta' && medio !== 'mixto' && medio !== 'fiado'
+      if (!permitido) {
+        alert('Sin conexión solo se puede vender en boleta, con efectivo, tarjeta o transferencia. Para fiado, pago mixto o factura espera que vuelva internet.')
+        return
+      }
+      const creadaEn = new Date().toISOString()
+      const ok = agregarPendiente({
+        id_operacion: idOperacion, usuario_id: user?.id, negocio_id: user?.negocio_id,
+        creada_en: creadaEn, total: subtotal,
+        cuerpo: { ...cuerpo, offline: { creada_en: creadaEn, total_cobrado: subtotal } },
       })
+      if (!ok) {
+        alert('No se pudo guardar la venta en este equipo (memoria llena). Anótala a mano.')
+        return
+      }
+      const pagosLocales = [{ medio, monto: subtotal }]
+      const items = carro.map(i => ({ ...i, total: totalItem(i) }))
+      const ventaLocal = {
+        folio: folioProvisional(idOperacion), provisional: true, tipo: 'boleta',
+        total: subtotal, neto, iva, recibido: usaEfectivo ? recibido : 0, vuelto: Math.max(0, vuelto),
+        redondeo: usaEfectivo ? redondeoEf : 0, created_at: creadaEn,
+        cliente_nombre: cliNombre || 'Consumidor final',
+      }
+      setPagosVenta(pagosLocales)
+      setItemsVenta(items)
+      setVentaData(ventaLocal)
+      setPaso('documento')
+      if (impresionAuto()) imprimir(ventaLocal, items, pagosLocales)
+    }
+
+    if (!enLinea) {
+      guardarSinConexion()
+      setLoading(false)
+      return
+    }
+
+    try {
+      const res = await api.post('/ventas', cuerpo, { timeout: 20000 })
 
       setPagosVenta(res.data.pagos || [])
       setItemsVenta(res.data.items || [])
@@ -156,6 +210,13 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
       if (impresionAuto()) imprimir(ventaNueva, res.data.items || [], res.data.pagos || [])
     } catch (err) {
       console.error('Error registrando venta:', err)
+      if (esErrorDeRed(err)) {
+        // Se cortó internet (o el servidor no responde): se guarda en el equipo.
+        // Si el servidor alcanzó a registrarla, al reenviarla no se duplica (mismo id_operacion).
+        guardarSinConexion()
+        setLoading(false)
+        return
+      }
       alert(err.response?.data?.error ||
         'No se pudo confirmar la venta (revisa la conexión). Vuelve a presionar el botón: si ya se había registrado, no se duplicará.')
     }
@@ -184,6 +245,11 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
                 {datosNegocio.telefono  && <p className="text-gray-500 font-sans">Tel: {datosNegocio.telefono}</p>}
                 <p className="font-bold text-lg mt-2 font-sans">COMPROBANTE DE VENTA</p>
                 <p className="text-gray-400">N° {String(folio).padStart(6,'0')}</p>
+                {ventaData?.provisional && (
+                  <div className="mt-1 bg-orange-50 text-orange-700 px-2 py-1 rounded text-xs font-sans">
+                    Sin conexión: guardada en este equipo. Se enviará sola cuando vuelva internet.
+                  </div>
+                )}
                 <div className="inline-block mt-1 bg-amber-50 text-amber-700 px-2 py-0.5 rounded text-xs font-sans">
                   Documento no válido como boleta o factura ante el SII
                 </div>
@@ -300,12 +366,18 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
           <h2 className="font-semibold text-gray-900">Cobrar venta</h2>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400"><X size={18}/></button>
         </div>
+        {!enLinea && (
+          <div className="px-6 py-2 bg-orange-50 border-b border-orange-100 text-xs text-orange-800">
+            Sin conexión: la venta se guarda en este equipo y se envía sola cuando vuelva internet.
+            Solo boleta, con efectivo, tarjeta o transferencia.
+          </div>
+        )}
 
         <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
           <div className="flex gap-2">
             {['boleta','factura'].map(t => (
-              <button key={t} onClick={() => setTipoDoc(t)}
-                className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border text-sm font-medium transition-colors
+              <button key={t} onClick={() => setTipoDoc(t)} disabled={!enLinea && t === 'factura'}
+                className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed
                   ${tipoDoc === t ? 'bg-green-50 border-green-500 text-green-800' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
                 {t === 'boleta' ? <FileText size={15}/> : <Building2 size={15}/>}
                 {t === 'boleta' ? 'Boleta' : 'Factura'}

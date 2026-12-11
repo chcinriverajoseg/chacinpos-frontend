@@ -66,6 +66,7 @@ export function htmlTicket({ negocio = {}, venta = {}, items = [], pagos = [], a
   <div class="linea"></div>
   <div class="c b">COMPROBANTE DE VENTA</div>
   <div class="c">N° ${String(venta.folio ?? '').padStart(6, '0')}</div>
+  ${venta.provisional ? '<div class="c">SIN CONEXIÓN · PENDIENTE DE ENVIAR</div>' : ''}
   ${copia ? '<div class="c b">*** COPIA ***</div>' : ''}
   ${venta.anulada ? '<div class="c b">*** VENTA ANULADA ***</div>' : ''}
   <div class="c aviso">Documento no válido como boleta o factura ante el SII</div>
