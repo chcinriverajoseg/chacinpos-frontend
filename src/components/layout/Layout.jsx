@@ -61,6 +61,20 @@ export default function Layout() {
 
 
 
+  // Pantallas chicas (celular, tablet vertical): el menú parte cerrado y, abierto, va encima
+  // del contenido; se cierra solo al elegir una pantalla
+  const [pantallaChica, setPantallaChica] = useState(() => window.matchMedia('(max-width: 1023px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)')
+    const cambio = (e) => setPantallaChica(e.matches)
+    mq.addEventListener('change', cambio)
+    return () => mq.removeEventListener('change', cambio)
+  }, [])
+  useEffect(() => {
+    if (pantallaChica && useStore.getState().sidebarOpen) toggleSidebar()
+  }, [pantallaChica, location.pathname])
+  const menuEncima = pantallaChica && sidebarOpen
+
   // Plan del negocio: qué incluye y cuándo vence
   useEffect(() => {
     api.get('/auth/plan').then(res => setPlan(res.data)).catch(() => {})
@@ -85,7 +99,11 @@ export default function Layout() {
     <div className="flex h-screen bg-gray-50 overflow-hidden">
 
       {/* Sidebar */}
-      <aside className={`flex flex-col bg-white border-r border-gray-100 transition-all duration-200 z-20 ${sidebarOpen ? 'w-56' : 'w-16'}`}>
+      {/* Espacio que ocupa el menú cerrado, para que el contenido no salte al abrirlo encima */}
+      {menuEncima && <div className="w-16 flex-shrink-0"/>}
+      {menuEncima && <div className="fixed inset-0 bg-black/30 z-30" onClick={toggleSidebar}/>}
+      <aside className={`flex flex-col bg-white border-r border-gray-100 transition-all duration-200 flex-shrink-0
+        ${sidebarOpen ? 'w-56' : 'w-16'} ${menuEncima ? 'fixed inset-y-0 left-0 z-40 shadow-xl' : 'z-20'}`}>
 
         {/* Logo */}
         <div className="flex items-center gap-3 px-4 h-16 border-b border-gray-100">

@@ -65,9 +65,8 @@ export default function Clientes() {
   }*/
 
     const guardar = async () => {
-  console.log('Guardando cliente:', form)
-  if (!form.nombre) {
-    console.log('Falta nombre')
+  if (!String(form.nombre || '').trim()) {
+    alert('Escribe el nombre del cliente')
     return
   }
   try {

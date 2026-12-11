@@ -11,6 +11,7 @@ import { usePlan } from '../../utils/plan'
 import { guardarCatalogo, leerCatalogo } from '../../utils/offline'
 
 export default function POS() {
+  const [verPedido, setVerPedido] = useState(false)   // celular: pedido abierto a pantalla completa
   const { incluye } = usePlan()
   const { carro, agregarProducto, cambiarCantidad, eliminarDelCarro, limpiarCarro, cajaAbierta,
           setDescuentoItem, descuentoTotal, setDescuentoTotal } = useStore()
@@ -143,8 +144,8 @@ export default function POS() {
   )
 
   return (
-    <div className="flex h-full">
-      <div className="flex-1 flex flex-col p-4 gap-3 overflow-hidden">
+    <div className="flex flex-col md:flex-row h-full">
+      <div className="flex-1 flex flex-col p-3 md:p-4 gap-3 overflow-hidden min-h-0">
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -205,9 +206,20 @@ export default function POS() {
         </div>
       </div>
 
-      <div className="w-80 flex flex-col bg-white border-l border-gray-100 flex-shrink-0">
+      {/* Celular: barra de abajo con el total; el pedido se abre a pantalla completa */}
+      {!verPedido && (
+        <button onClick={() => setVerPedido(true)}
+          className="md:hidden flex items-center justify-between gap-3 px-4 py-3 bg-green-600 text-white font-semibold">
+          <span className="flex items-center gap-2"><ShoppingCart size={18}/> Ver pedido ({carro.length})</span>
+          <span>{clp(subtotal)}</span>
+        </button>
+      )}
+
+      <div className={`md:w-80 flex-col bg-white border-l border-gray-100 flex-shrink-0 md:static md:flex
+        ${verPedido ? 'flex fixed inset-0 z-30' : 'hidden'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
           <div className="flex items-center gap-2">
+            <button onClick={() => setVerPedido(false)} className="md:hidden text-sm text-green-700 font-medium mr-1">← Productos</button>
             <ShoppingCart size={16} className="text-green-600" />
             <span className="text-sm font-semibold text-gray-900">Pedido</span>
             {carro.length > 0 && (
@@ -335,7 +347,7 @@ export default function POS() {
       {modalCobro && (
         <ModalCobro carro={carro} subtotal={subtotal} descuentoTotal={descuentoTotal} resumen={resumen}
           onClose={() => setModalCobro(false)}
-          onConfirm={() => { setModalCobro(false); limpiarCarro() }} />
+          onConfirm={() => { setModalCobro(false); limpiarCarro(); setVerPedido(false) }} />
       )}
     </div>
   )
