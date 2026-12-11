@@ -50,7 +50,7 @@ export default function Privacidad() {
         <ul className="list-disc pl-5 space-y-1">
           <li><strong>Supabase:</strong> base de datos, con servidores en Canadá.</li>
           <li><strong>Render:</strong> servidor donde corre el sistema.</li>
-          <li><strong>Vercel:</strong> publica la página y la aplicación.</li>
+          <li><strong>Vercel:</strong> publica la página y la aplicación, y cuenta las visitas a la página de inicio de forma anónima.</li>
           <li><strong>GitHub:</strong> guarda las copias de respaldo diarias, cifradas.</li>
         </ul>
         <p>
@@ -96,6 +96,12 @@ export default function Privacidad() {
           ChacinPOS no usa cookies de publicidad ni de seguimiento. El navegador guarda solo lo necesario para mantener
           la sesión abierta y algunas preferencias (por ejemplo, el ancho del ticket). Al cerrar sesión, se borran los
           datos de la sesión.
+        </p>
+        <p>
+          Para saber cuántas personas visitan la página de inicio, usamos Vercel Web Analytics, que cuenta visitas de forma
+          anónima y sin cookies, y solo en las páginas públicas (inicio, ingreso, términos y privacidad), nunca dentro del
+          sistema de cada negocio. También contamos cuántas veces se abre la demo y cuántas veces se toca el botón de
+          WhatsApp, sin guardar quién fue.
         </p>
       </Seccion>
 

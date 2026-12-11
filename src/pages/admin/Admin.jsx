@@ -199,10 +199,74 @@ function NuevoNegocio({ clave, onClose, onCreado }) {
   )
 }
 
+// Cuántos prueban la demo y cuántos te escriben por WhatsApp
+function Interesados({ embudo }) {
+  const filas = [
+    ['Abrieron la demo', embudo.demos],
+    ['Tocaron WhatsApp en la página', embudo.whatsapp_pagina],
+    ['Tocaron "Quiero ChacinPOS" en la demo', embudo.whatsapp_demo],
+  ]
+  // Últimos 14 días, incluidos los días sin movimiento
+  const porDia = Object.fromEntries((embudo.diario || []).map(d => [d.dia, d]))
+  const dias = Array.from({ length: 14 }, (_, i) => {
+    const f = new Date(Date.now() - (13 - i) * 86400000)
+    const iso = f.toLocaleDateString('en-CA', { timeZone: 'America/Santiago' })
+    return { iso, demos: porDia[iso]?.demos || 0, whatsapp: porDia[iso]?.whatsapp || 0 }
+  })
+  const max = Math.max(1, ...dias.map(d => d.demos + d.whatsapp))
+  return (
+    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+      <div className="flex items-baseline justify-between mb-3">
+        <h2 className="text-sm font-semibold text-gray-800">Interesados</h2>
+        <span className="text-[11px] text-gray-400">Anónimo: solo se cuenta, no se guarda quién fue</span>
+      </div>
+      <div className="grid lg:grid-cols-2 gap-6">
+        <table className="w-full text-sm">
+          <thead><tr className="text-xs text-gray-400">
+            <th className="text-left font-medium pb-2"></th>
+            <th className="text-right font-medium pb-2">Hoy</th>
+            <th className="text-right font-medium pb-2">7 días</th>
+            <th className="text-right font-medium pb-2">30 días</th>
+          </tr></thead>
+          <tbody className="divide-y divide-gray-50">
+            {filas.map(([l, v]) => (
+              <tr key={l}>
+                <td className="py-2 text-gray-600">{l}</td>
+                <td className="py-2 text-right text-gray-900">{v.hoy}</td>
+                <td className="py-2 text-right text-gray-900">{v.dias7}</td>
+                <td className="py-2 text-right font-semibold text-gray-900">{v.dias30}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div>
+          <div className="flex items-end gap-1 h-24">
+            {dias.map(d => (
+              <div key={d.iso} className="flex-1 flex flex-col justify-end h-full"
+                title={`${d.iso.split('-').reverse().join('-')}: ${d.demos} demos · ${d.whatsapp} WhatsApp`}>
+                <div className="bg-green-500 rounded-t-sm" style={{ height: `${(d.whatsapp / max) * 100}%` }}/>
+                <div className="bg-green-200" style={{ height: `${(d.demos / max) * 100}%` }}/>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-between text-[10px] text-gray-400 mt-1">
+            <span>hace 14 días</span><span>hoy</span>
+          </div>
+          <div className="flex gap-4 text-[11px] text-gray-500 mt-1">
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-green-200"/>Demos</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-green-500"/>WhatsApp</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function Admin() {
   const [clave, setClave]       = useState(() => sessionStorage.getItem(CLAVE) || '')
   const [entrada, setEntrada]   = useState('')
   const [negocios, setNegocios] = useState(null)
+  const [embudo, setEmbudo]     = useState(null)
   const [error, setError]       = useState('')
   const [cargando, setCargando] = useState(false)
   const [nuevo, setNuevo]       = useState(false)
@@ -213,6 +277,7 @@ export default function Admin() {
     try {
       const data = await pedir('/negocios', k)
       setNegocios(data.negocios)
+      pedir('/embudo', k).then(setEmbudo).catch(() => setEmbudo(null))
       sessionStorage.setItem(CLAVE, k)
       setClave(k)
     } catch (err) {
@@ -285,6 +350,7 @@ export default function Admin() {
               </div>
             ))}
         </div>
+        {embudo && <Interesados embudo={embudo}/>}
         {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
 
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-x-auto">

@@ -8,6 +8,7 @@ import api from '../../api/axios'
 import { puedeVer } from '../../utils/permisos'
 import AvisoActualizacion from './AvisoActualizacion'
 import { linkWhatsApp } from '../../utils/plan'
+import { registrarInteres } from '../../utils/embudo'
 import ModalCambiarClave from './ModalCambiarClave'
 
 const WHATSAPP_DEMO = 'https://wa.me/56944019952?text=' + encodeURIComponent('Hola, probé la demo de ChacinPOS y quiero usarlo en mi negocio.')
@@ -179,7 +180,7 @@ export default function Layout() {
         {user?.demo && (
           <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs sm:text-sm text-amber-900 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <span>Estás en la <strong>demo</strong>: una carnicería de ejemplo. Prueba todo con confianza, los datos se reinician solos.</span>
-            <a href={WHATSAPP_DEMO} target="_blank" rel="noopener noreferrer" className="font-semibold text-green-700 underline">Quiero ChacinPOS en mi negocio</a>
+            <a href={WHATSAPP_DEMO} target="_blank" rel="noopener noreferrer" onClick={() => registrarInteres('demo')} className="font-semibold text-green-700 underline">Quiero ChacinPOS en mi negocio</a>
           </div>
         )}
         {plan && !plan.demo && user?.rol === 'administrador' && plan.dias_restantes !== null && plan.dias_restantes <= 5 && (
