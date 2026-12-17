@@ -2,8 +2,8 @@
 // El servidor también revisa los permisos: esconder el menú no basta.
 export const PERMISOS = {
   administrador: '*',                                   // todo
-  cajero:        ['/pos', '/caja', '/clientes'],
-  bodega:        ['/inventario', '/compras', '/alertas'],
+  cajero:        ['/pos', '/caja', '/clientes', '/ayuda'],
+  bodega:        ['/inventario', '/compras', '/alertas', '/ayuda'],
 }
 
 export const puedeVer = (rol, ruta) => {

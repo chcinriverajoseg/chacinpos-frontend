@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { ShoppingCart, Package, DollarSign, BarChart2, Settings, LogOut, Menu, Bell, AlertTriangle, Users, LayoutDashboard, ShoppingBag, FileText, Building2, UserCog, KeyRound } from 'lucide-react'
+import { ShoppingCart, Package, DollarSign, BarChart2, Settings, LogOut, Menu, Bell, AlertTriangle, Users, LayoutDashboard, ShoppingBag, FileText, Building2, UserCog, KeyRound, HelpCircle } from 'lucide-react'
 import { useStore } from '../../store/useStore'
 import { getAlertasStock } from '../../api/productos'
 import { getConfiguracion } from '../../api/config'
@@ -28,6 +28,7 @@ const NAV = [
   { to: '/dte', icon: FileText, label: 'DTE / SII' },
   { to: '/sucursales', icon: Building2, label: 'Sucursales' },
   { to: '/usuarios',   icon: UserCog,   label: 'Usuarios' },
+  { to: '/ayuda',      icon: HelpCircle, label: 'Ayuda' },
 ]
 
 export default function Layout() {
