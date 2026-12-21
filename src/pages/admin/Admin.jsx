@@ -7,8 +7,8 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
 const CLAVE = 'chacinpos-admin-key'
 const clp = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-CL')
 const fecha = (d) => d ? new Date(d).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'
-const PLANES = [['basico', 'Básico · $9.990 + IVA'], ['pro', 'Pro · $14.990 + IVA']]
-const PRECIO_NETO = { basico: 9990, pro: 14990 }
+const PLANES = [['basico', 'Básico · $19.990 + IVA'], ['pro', 'Pro · $29.990 + IVA']]
+const PRECIO_NETO = { basico: 19990, pro: 29990 }
 const conIVA = (neto) => Math.round(neto * 1.19)
 const DIAS_GRACIA = 5
 // 'AAAA-MM-DD' → 'DD-MM-AAAA' (sin pasar por Date, para que no cambie el día por la zona horaria)

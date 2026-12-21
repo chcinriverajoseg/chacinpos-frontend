@@ -1,13 +1,14 @@
 import { useState, useEffect, useRef } from 'react'
-import { BarChart2, TrendingUp, TrendingDown, FileText, RefreshCw, Sparkles, Ban, X, Printer, Download, Calendar, Users, RotateCcw } from 'lucide-react'
+import { BarChart2, TrendingUp, TrendingDown, FileText, RefreshCw, Sparkles, Ban, X, Printer, Download, Calendar, Users, RotateCcw, Truck, Gift } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { getConfiguracion } from '../../api/config'
-import { imprimirTicket } from '../../utils/ticket'
+import { imprimirTicket, imprimirTicketCambio } from '../../utils/ticket'
 import { exportarReporteExcel } from '../../utils/excel'
 import api from '../../api/axios'
 import { clp, fechaHora } from '../../utils/formato'
 import { usePlan, avisoPro } from '../../utils/plan'
 import ModalDevolucion from './ModalDevolucion'
+import ModalDespacho from '../despachos/ModalDespacho'
 
 const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transf.', fiado: 'Fiado' }
 const MEDIO_VENTA  = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', mixto: 'Mixto', fiado: 'Fiado' }
@@ -66,6 +67,7 @@ export default function Reportes() {
   const [aviso, setAviso]               = useState('')
   const [anulando, setAnulando]         = useState(null)    // venta que se está por anular
   const [devolviendo, setDevolviendo]   = useState(null)    // venta de la que se registra una devolución
+  const [despachando, setDespachando]   = useState(null)    // venta a la que se le agrega un despacho
   const [motivo, setMotivo]             = useState('')
   const [errorAnular, setErrorAnular]   = useState('')
   const [enviando, setEnviando]         = useState(false)
@@ -166,6 +168,21 @@ export default function Reportes() {
       mostrarAviso('No se pudo generar el Excel', 4000)
     } finally {
       setExportando(false)
+    }
+  }
+
+  // Ticket de cambio: lo comprado sin precios (para regalos)
+  const ticketCambio = async (v) => {
+    try {
+      const [ventaRes, cfgRes] = await Promise.all([api.get(`/ventas/${v.id}`), getConfiguracion().catch(() => ({ data: {} }))])
+      const c = cfgRes.data?.configuracion || {}
+      // Solo lo que no se ha devuelto
+      const items = (ventaRes.data.items || [])
+        .map(i => ({ ...i, cantidad: Number(i.cantidad) - Number(i.devuelto || 0) }))
+        .filter(i => i.cantidad > 0.0005)
+      imprimirTicketCambio({ negocio: { nombre: c.nombre_negocio, direccion: c.direccion, telefono: c.telefono }, venta: ventaRes.data.venta, items })
+    } catch (err) {
+      mostrarAviso(err.response?.data?.error || 'No se pudo cargar la venta', 4000)
     }
   }
 
@@ -447,7 +464,19 @@ export default function Reportes() {
                       <p className="text-xs text-gray-400 capitalize">
                         {v.tipo}{v.medio_pago ? ` · ${MEDIO_VENTA[v.medio_pago] || v.medio_pago}` : ''}
                       </p>
-                      <div className="mt-1 flex items-center justify-end gap-3">
+                      <div className="mt-1 flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                        {!v.anulada && (
+                          <button onClick={() => ticketCambio(v)} title="Ticket de cambio (sin precios)"
+                            className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 hover:underline">
+                            <Gift size={12}/> Cambio
+                          </button>
+                        )}
+                        {!v.anulada && incluye('despachos') && (
+                          <button onClick={() => setDespachando(v)}
+                            className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 hover:underline">
+                            <Truck size={12}/> Despacho
+                          </button>
+                        )}
                         <button onClick={() => reimprimir(v)}
                           className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 hover:underline">
                           <Printer size={12}/> Imprimir
@@ -547,6 +576,11 @@ export default function Reportes() {
           </div>
         </div>
       </div>
+
+      {despachando && (
+        <ModalDespacho venta={despachando} onClose={() => setDespachando(null)}
+          onCreado={(msg) => { setDespachando(null); mostrarAviso(msg, 5000) }}/>
+      )}
 
       {devolviendo && (
         <ModalDevolucion venta={devolviendo} onClose={() => setDevolviendo(null)}

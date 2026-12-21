@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { ShoppingCart, Package, DollarSign, BarChart2, Settings, LogOut, Menu, Bell, AlertTriangle, Users, LayoutDashboard, ShoppingBag, FileText, Building2, UserCog, KeyRound, HelpCircle } from 'lucide-react'
+import { ShoppingCart, Package, DollarSign, BarChart2, Settings, LogOut, Menu, Bell, AlertTriangle, Users, LayoutDashboard, ShoppingBag, FileText, Building2, UserCog, KeyRound, HelpCircle, Sparkles, ListOrdered, ClipboardList, Truck } from 'lucide-react'
 import { useStore } from '../../store/useStore'
 import { getAlertasStock } from '../../api/productos'
 import { getConfiguracion } from '../../api/config'
@@ -22,6 +22,10 @@ const NAV = [
   { to: '/caja',       icon: DollarSign,      label: 'Caja' },
   { to: '/reportes',   icon: BarChart2,       label: 'Reportes' },
   { to: '/clientes',   icon: Users,           label: 'Clientes' },
+  { to: '/cotizaciones', icon: ClipboardList,  label: 'Cotizaciones', pro: 'cotizaciones' },
+  { to: '/despachos',  icon: Truck,           label: 'Despachos', pro: 'despachos' },
+  { to: '/promociones', icon: Sparkles,       label: 'Promociones', pro: 'promociones' },
+  { to: '/listas',     icon: ListOrdered,     label: 'Listas de precios', pro: 'listas' },
   { to: '/config',     icon: Settings,        label: 'Configuración' },
   { to: '/compras', icon: ShoppingBag, label: 'Compras' },
   { to: '/alertas', icon: Bell, label: 'Alertas' },
@@ -128,14 +132,17 @@ export default function Layout() {
         )}
 
         {/* Nav */}
-        <nav className="flex-1 px-2 py-4 space-y-0.5">
-          {NAV.filter(item => puedeVer(user?.rol, item.to)).map(({ to, icon: Icon, label }) => (
+        <nav className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto">
+          {NAV.filter(item => puedeVer(user?.rol, item.to)).map(({ to, icon: Icon, label, pro }) => (
             <NavLink key={to} to={to}
               className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors group ${isActive ? 'bg-green-50 text-green-800 font-medium' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}>
               {({ isActive }) => (
                 <>
                   <Icon size={18} className={`flex-shrink-0 ${isActive ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600'}`} />
                   {sidebarOpen && <span className="truncate">{label}</span>}
+                  {sidebarOpen && pro && plan && plan[pro] === false && (
+                    <span className="ml-auto text-[9px] font-semibold bg-green-100 text-green-800 px-1 py-0.5 rounded">PRO</span>
+                  )}
                   {sidebarOpen && to === '/inventario' && alertas > 0 && (
                     <span className="ml-auto bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center flex-shrink-0">
                       {alertas}

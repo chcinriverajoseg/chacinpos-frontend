@@ -5,7 +5,7 @@ import { useStore } from '../../store/useStore'
 import { clp, calcIVA, calcNeto, desgloseVuelto, labelDenom, totalItem, redondearEfectivo, leerNumero } from '../../utils/formato'
 import api from '../../api/axios'
 import { getConfiguracion } from '../../api/config'
-import { usePlan } from '../../utils/plan'
+import { usePlan, avisoPro } from '../../utils/plan'
 import { useEnLinea } from '../../utils/useConexion'
 import { agregarPendiente, esErrorDeRed, folioProvisional, guardarConfigLocal, leerConfigLocal } from '../../utils/offline'
 import { imprimirTicket, anchoTicket, setAnchoTicket, impresionAuto, setImpresionAuto } from '../../utils/ticket'
@@ -33,11 +33,13 @@ const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 
 
 export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, onClose, onConfirm }) {
   // El plan Básico no incluye fiado: no se ofrece como medio de pago
-  const conFiado = usePlan().incluye('fiado')
+  const { incluye } = usePlan()
+  const conFiado = incluye('fiado')
+  const conFactura = incluye('factura')
   // Sin internet: un solo medio (efectivo, tarjeta o transferencia) y solo boleta
   const enLinea = useEnLinea()
   const medios = MEDIOS_PAGO.filter(m => (conFiado || m.id !== 'fiado') && (enLinea || !['fiado', 'mixto'].includes(m.id)))
-  const { negocio, user } = useStore()
+  const { negocio, user, listaPrecio, cotizacionId } = useStore()
 
   const [tipoDoc, setTipoDoc]             = useState('boleta')
   const [cliNombre, setCliNombre]         = useState('')
@@ -155,6 +157,8 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
           ...(fiado   > 0 ? [{ medio: 'fiado', monto: fiado }] : []),
         ],
         cliente_id: fiado > 0 ? clienteFiado?.id : null,
+        lista_precio_id: listaPrecio?.id || null,
+        cotizacion_id: cotizacionId || null,
         cliente: { nombre: cliNombre || (fiado > 0 ? clienteFiado?.nombre : '') || 'Consumidor final', rut: cliRut, giro: cliGiro, direccion: cliDir },
         billetes_recibidos: usaEfectivo ? billetesRecibidos : [],
         billetes_vuelto: usaEfectivo ? desgloseVueltoBilletes : [],
@@ -376,11 +380,12 @@ export default function ModalCobro({ carro, subtotal, descuentoTotal, resumen, o
         <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
           <div className="flex gap-2">
             {['boleta','factura'].map(t => (
-              <button key={t} onClick={() => setTipoDoc(t)} disabled={!enLinea && t === 'factura'}
+              <button key={t} onClick={() => (t === 'factura' && !conFactura) ? avisoPro('La factura') : setTipoDoc(t)} disabled={!enLinea && t === 'factura'}
                 className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed
                   ${tipoDoc === t ? 'bg-green-50 border-green-500 text-green-800' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}>
                 {t === 'boleta' ? <FileText size={15}/> : <Building2 size={15}/>}
                 {t === 'boleta' ? 'Boleta' : 'Factura'}
+                {t === 'factura' && !conFactura && <span className="text-[10px] font-semibold bg-green-100 text-green-800 px-1.5 py-0.5 rounded">PRO</span>}
               </button>
             ))}
           </div>

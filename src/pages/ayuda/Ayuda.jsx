@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Search, ChevronDown, ShoppingCart, DollarSign, Package, Users, WifiOff, Settings, MessageCircle, HelpCircle } from 'lucide-react'
+import { Search, ChevronDown, ShoppingCart, DollarSign, Package, Users, WifiOff, Settings, MessageCircle, HelpCircle, Sparkles } from 'lucide-react'
 import { useStore } from '../../store/useStore'
 import { linkWhatsApp } from '../../utils/plan'
 
@@ -65,6 +65,21 @@ const SECCIONES = [
         r: 'Primero crea el cliente en Clientes con su límite de crédito. Al cobrar, elige "Fiado" y selecciona al cliente. El sistema no deja pasar el límite. (Plan Pro)' },
       { p: 'Un cliente me pagó lo que debía',
         r: 'En Clientes, abre la cuenta del cliente y usa "Registrar abono". El saldo baja al tiro y el abono aparece en los reportes.' },
+    ],
+  },
+  {
+    id: 'pro', titulo: 'Plan Pro', icono: Sparkles,
+    preguntas: [
+      { p: '¿Cómo vendo con precio mayorista?',
+        r: 'Crea la lista en Listas de precios (por ejemplo "Mayorista") y pon el precio de cada producto, o usa "Menos a todos" para bajar todos un %. En el punto de venta, elige la lista arriba del pedido antes de cobrar. También puedes asignarle una lista a un cliente en Clientes.', admin: true },
+      { p: '¿Cómo creo un 3x2 u otra promoción?',
+        r: 'En Promociones toca Nueva y elige el tipo: lleva N paga M, 2ª unidad con descuento o precio por cantidad. Se aplica sola en el punto de venta cuando el pedido cumple la condición, y se ve en morado en el pedido.', admin: true },
+      { p: '¿Cómo hago una cotización?',
+        r: 'Arma el pedido en el punto de venta y toca "Guardar como cotización". Puedes imprimirla o guardarla en PDF para enviarla. Cuando el cliente acepte, en Cotizaciones toca Cobrar: el pedido se carga en el punto de venta y al cobrar queda como vendida.' },
+      { p: '¿Cómo registro una entrega a domicilio?',
+        r: 'En Reportes, en la venta, toca Despacho; o en Despachos toca Nuevo y escribe el folio de la venta. Indica dirección, fecha y quién recibe. Luego márcalo En camino y Entregado. Se genera una guía de despacho interna.' },
+      { p: '¿Qué es el ticket de cambio?',
+        r: 'Es un ticket con los productos pero sin precios, para regalos. En Reportes toca Cambio en la venta. Dice hasta qué fecha se puede cambiar (30 días).' },
     ],
   },
   {

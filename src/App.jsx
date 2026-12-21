@@ -20,6 +20,10 @@ import Landing from './pages/landing/Landing'
 import Terminos from './pages/legal/Terminos'
 import Privacidad from './pages/legal/Privacidad'
 import Ayuda from './pages/ayuda/Ayuda'
+import Listas from './pages/listas/Listas'
+import Promociones from './pages/promociones/Promociones'
+import Cotizaciones from './pages/cotizaciones/Cotizaciones'
+import Despachos from './pages/despachos/Despachos'
 import { puedeVer, rutaInicio } from './utils/permisos'
 
 function PrivateRoute({ children }) {
@@ -66,6 +70,10 @@ export default function App() {
           <Route path="usuarios" element={<ConPermiso ruta="/usuarios"><Usuarios /></ConPermiso>} />
           <Route path="dte" element={<ConPermiso ruta="/dte"><DTE /></ConPermiso>} />
           <Route path="ayuda" element={<Ayuda />} />
+          <Route path="listas" element={<ConPermiso ruta="/listas"><Listas /></ConPermiso>} />
+          <Route path="promociones" element={<ConPermiso ruta="/promociones"><Promociones /></ConPermiso>} />
+          <Route path="cotizaciones" element={<ConPermiso ruta="/cotizaciones"><Cotizaciones /></ConPermiso>} />
+          <Route path="despachos" element={<ConPermiso ruta="/despachos"><Despachos /></ConPermiso>} />
           <Route path="sucursales" element={<ConPermiso ruta="/sucursales"><Sucursales /></ConPermiso>} />
         </Route>
         <Route path="*" element={<PrivateRoute><Inicio /></PrivateRoute>} />

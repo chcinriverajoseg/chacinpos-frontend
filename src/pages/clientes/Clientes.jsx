@@ -10,7 +10,9 @@ const FORM_VACIO = { nombre:'', rut:'', email:'', telefono:'', direccion:'', com
 
 export default function Clientes() {
   // Plan Básico: sin fiado (se siguen viendo las deudas antiguas para registrar abonos)
-  const conFiado = usePlan().incluye('fiado')
+  const { incluye } = usePlan()
+  const conFiado = incluye('fiado')
+  const [listas, setListas] = useState([])
   const [clientes, setClientes]   = useState([])
   const [busqueda, setBusqueda]   = useState('')
   const [modal, setModal]         = useState(false)
@@ -28,6 +30,7 @@ export default function Clientes() {
   useEffect(() => {
     cargarClientes()
     cargarProveedores()
+    if (incluye('listas') && esAdmin) api.get('/listas/pos').then(r => setListas(r.data.listas)).catch(() => {})
   }, [])
 
   const cargarClientes = () => {
@@ -278,6 +281,14 @@ export default function Clientes() {
                 <input value={form.giro} onChange={e => setForm(f=>({...f,giro:e.target.value}))}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200" placeholder="Comercio al por menor"/>
               </div>
+              {listas.length > 0 && <div className="col-span-2">
+                <label className="block text-xs font-medium text-gray-500 mb-1">Lista de precios</label>
+                <select value={form.lista_precio_id || ''} onChange={e => setForm(f => ({ ...f, lista_precio_id: e.target.value || null }))}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white">
+                  <option value="">Precio normal</option>
+                  {listas.map(l => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+                </select>
+              </div>}
               {conFiado && <div className="col-span-2">
                 <label className="block text-xs font-medium text-gray-500 mb-1">Límite de fiado ($) · 0 = solo el administrador puede fiarle</label>
                 <input type="number" min="0" value={form.limite_credito} disabled={!esAdmin}

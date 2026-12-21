@@ -32,27 +32,29 @@ const FUNCIONES = [
 
 const PLANES = [
   {
-    nombre: 'Básico', precio: '9.990', destacado: false,
-    para: 'Para almacenes y negocios con una caja.',
+    nombre: 'Básico', precio: '19.990', destacado: false,
+    para: 'Para almacenes, carnicerías y negocios con un local.',
     incluye: [
       'Venta rápida con código de barras',
+      'Venta por kilo y etiquetas de balanza',
+      'Fiado con límite de crédito',
       'Inventario y alertas de stock bajo',
-      'Apertura y cierre de caja',
-      'Descuentos y anulación de ventas',
-      'Reportes por fecha',
+      'Caja con arqueo, devoluciones y anulaciones',
+      'Boleta y reportes por fecha',
       'Hasta 2 usuarios',
     ],
   },
   {
-    nombre: 'Pro', precio: '14.990', destacado: true,
-    para: 'Para carnicerías y negocios con balanza o fiado.',
+    nombre: 'Pro', precio: '29.990', destacado: true,
+    para: 'Para negocios que facturan o tienen más de un local.',
     incluye: [
       'Todo lo del plan Básico',
-      'Etiquetas de balanza',
-      'Fiado con límite de crédito',
+      'Factura y notas de crédito',
+      'Varias sucursales y usuarios ilimitados',
+      'Listas de precios y promociones',
+      'Cotizaciones y despachos',
       'Mermas e historial de stock',
-      'Importar y exportar Excel',
-      'Usuarios ilimitados',
+      'Reportes avanzados y exportar a Excel',
     ],
   },
 ]

@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { Search, Plus, Minus, Trash2, CreditCard, X, ShoppingCart, Barcode, Tag } from 'lucide-react'
+import { Search, Plus, Minus, Trash2, CreditCard, X, ShoppingCart, Barcode, Tag, FileText, Sparkles } from 'lucide-react'
 import { useStore } from '../../store/useStore'
 import { clp, calcIVA, calcNeto, precioLabel, estadoStock, resumenCarro, textoDescuento, leerNumero } from '../../utils/formato'
 import ModalCobro from './ModalCobro'
 import ModalDescuento from './ModalDescuento'
+import ModalCotizacion from './ModalCotizacion'
+import api from '../../api/axios'
+import { promosDe, textoPromo } from '../../utils/promos'
 import { getProductos } from '../../api/productos'
 import { getConfiguracion } from '../../api/config'
 import { leerConfigBalanza, leerEtiqueta, buscarPorPLU, cantidadEtiqueta } from '../../utils/balanza'
@@ -14,7 +17,10 @@ export default function POS() {
   const [verPedido, setVerPedido] = useState(false)   // celular: pedido abierto a pantalla completa
   const { incluye } = usePlan()
   const { carro, agregarProducto, cambiarCantidad, eliminarDelCarro, limpiarCarro, cajaAbierta,
-          setDescuentoItem, descuentoTotal, setDescuentoTotal } = useStore()
+          setDescuentoItem, descuentoTotal, setDescuentoTotal,
+          listaPrecio, setListaPrecio, promos, setPromos, cotizacionId } = useStore()
+  const [listas, setListas] = useState([])
+  const [modalCotiz, setModalCotiz] = useState(false)
   const [productos, setProductos] = useState([])
   const [cargando, setCargando]   = useState(true)
   const [busqueda, setBusqueda]   = useState('')
@@ -52,7 +58,18 @@ export default function POS() {
     getConfiguracion()
       .then(res => setCfgBalanza(leerConfigBalanza(res.data.configuracion || {})))
       .catch(() => {})
+    // Listas de precios y promociones (plan Pro). Se guardan en el equipo para vender sin internet.
+    const guardarLocal = (k, v) => { try { localStorage.setItem(`chacinpos-${k}-${negocioId}`, JSON.stringify(v)) } catch { /* lleno */ } }
+    const leerLocal = (k) => { try { return JSON.parse(localStorage.getItem(`chacinpos-${k}-${negocioId}`) || '[]') } catch { return [] } }
+    api.get('/listas/pos').then(r => { setListas(r.data.listas); guardarLocal('listas', r.data.listas) }).catch(() => setListas(leerLocal('listas')))
+    api.get('/promociones/pos').then(r => { setPromos(r.data.promociones); guardarLocal('promos', r.data.promociones) }).catch(() => setPromos(leerLocal('promos')))
   }, [])
+
+  // Precio del producto en la lista elegida (para mostrar en la tarjeta)
+  const precioDe = (p) => {
+    const v = listaPrecio?.precios?.[p.id] ?? listaPrecio?.precios?.[String(p.id)]
+    return v === undefined || v === null ? p.precio : Number(v)
+  }
 
   const fmtCant = (prod, cant) => prod.tipo === 'kilo'
     ? `${cant.toLocaleString('es-CL', { maximumFractionDigits: 3 })} kg`
@@ -112,7 +129,7 @@ export default function POS() {
     return matchCat && matchBusc
   })
 
-  const resumen  = resumenCarro(carro, descuentoTotal)
+  const resumen  = resumenCarro(carro, descuentoTotal, promos)
   const subtotal = resumen.total            // lo que se cobra, con descuentos
   const iva      = calcIVA(subtotal)
   const neto     = calcNeto(subtotal)
@@ -187,7 +204,15 @@ export default function POS() {
                   className={`bg-white rounded-xl border border-gray-100 shadow-sm p-3 text-left transition-all hover:shadow-md hover:border-green-200 active:scale-95 ${estado === 'sin-stock' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
                   <div className="text-3xl mb-2">{prod.emoji}</div>
                   <p className="text-xs font-medium text-gray-900 leading-tight line-clamp-2 mb-1">{prod.nombre}</p>
-                  <p className="text-sm font-semibold text-green-600">{precioLabel(prod)}</p>
+                  <p className="text-sm font-semibold text-green-600">
+                    {precioLabel({ ...prod, precio: precioDe(prod) })}
+                    {listaPrecio && precioDe(prod) !== prod.precio && <span className="ml-1 text-[10px] font-normal text-gray-400 line-through">{clp(prod.precio)}</span>}
+                  </p>
+                  {promosDe(promos, prod.id).length > 0 && (
+                    <span className="inline-flex items-center gap-0.5 mt-1 text-[10px] font-semibold bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded">
+                      <Sparkles size={10}/>{textoPromo(promosDe(promos, prod.id)[0])}
+                    </span>
+                  )}
                   <div className="mt-1.5">
                     {estado === 'sin-stock' && <span className="text-xs bg-red-50 text-red-600 px-2 py-0.5 rounded-full font-medium">Sin stock</span>}
                     {estado === 'bajo'      && <span className="text-xs bg-amber-50 text-amber-600 px-2 py-0.5 rounded-full font-medium">{prod.stock} disp.</span>}
@@ -235,6 +260,22 @@ export default function POS() {
           )}
         </div>
 
+        {(listas.length > 0 || cotizacionId) && (
+          <div className="px-3 pt-2 space-y-2">
+            {cotizacionId && <p className="text-xs bg-blue-50 text-blue-800 rounded-lg px-2.5 py-1.5">Cobrando una cotización: al cobrar queda como vendida.</p>}
+            {listas.length > 0 && (
+              <label className="flex items-center gap-2 text-xs text-gray-600">
+                <span className="flex-shrink-0">Precios:</span>
+                <select value={listaPrecio?.id || ''} onChange={e => setListaPrecio(listas.find(l => String(l.id) === e.target.value) || null)}
+                  className={`flex-1 border rounded-lg px-2 py-1.5 text-xs bg-white ${listaPrecio ? 'border-green-400 text-green-800 font-medium' : 'border-gray-200'}`}>
+                  <option value="">Precio normal</option>
+                  {listas.map(l => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+
         <div className="flex-1 overflow-y-auto px-3 py-2">
           {carro.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-gray-300">
@@ -250,6 +291,9 @@ export default function POS() {
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-medium text-gray-900 truncate">{item.nombre}</p>
                     <p className="text-xs text-gray-400">{clp(item.precio)}{item.tipo==='kilo'?'/kg':item.tipo==='peso'?'/100g':' c/u'}</p>
+                    {lineaDe(item.id)?.promo > 0 && (
+                      <p className="text-[10px] font-medium text-purple-700 flex items-center gap-0.5"><Sparkles size={10}/>{lineaDe(item.id).promoTexto} −{clp(lineaDe(item.id).promo)}</p>
+                    )}
                   </div>
                   {item.tipo === 'unidad' ? (
                     <div className="flex items-center gap-1">
@@ -296,7 +340,7 @@ export default function POS() {
               </div>
               {resumen.descLineas > 0 && (
                 <div className="flex justify-between text-xs text-amber-700">
-                  <span>Descuentos por producto</span><span>-{clp(resumen.descLineas)}</span>
+                  <span>Promociones y descuentos</span><span>-{clp(resumen.descLineas)}</span>
                 </div>
               )}
             </>}
@@ -323,6 +367,12 @@ export default function POS() {
           {!cajaAbierta && (
             <p className="text-xs text-red-500 mb-2 text-center">⚠ Debes abrir la caja primero</p>
           )}
+          {incluye('cotizaciones') && carro.length > 0 && !cotizacionId && (
+            <button onClick={() => setModalCotiz(true)}
+              className="w-full mb-2 border border-gray-200 text-gray-700 hover:bg-gray-50 font-medium px-4 py-2 rounded-lg text-sm flex items-center justify-center gap-2">
+              <FileText size={15}/> Guardar como cotización
+            </button>
+          )}
           <button onClick={() => setModalCobro(true)} disabled={carro.length === 0 || !cajaAbierta}
             className="w-full bg-green-600 hover:bg-green-700 text-white font-medium px-4 py-2.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm">
             <CreditCard size={16} />
@@ -342,6 +392,12 @@ export default function POS() {
           base={lineaDe(itemDesc.id)?.bruto ?? 0} actual={itemDesc.descuento}
           onAplicar={d => { setDescuentoItem(itemDesc.id, d); setEditDesc(null) }}
           onClose={() => setEditDesc(null)} />
+      )}
+
+      {modalCotiz && (
+        <ModalCotizacion carro={carro} descuentoTotal={descuentoTotal} listaPrecio={listaPrecio}
+          onClose={() => setModalCotiz(false)}
+          onGuardada={(vaciar) => { setModalCotiz(false); if (vaciar) { limpiarCarro(); setVerPedido(false) } }}/>
       )}
 
       {modalCobro && (

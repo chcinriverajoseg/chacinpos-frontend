@@ -36,7 +36,7 @@ export default function Terminos() {
 
       <Seccion titulo="4. Planes, precios y pago">
         <ul className="list-disc pl-5 space-y-1">
-          <li><strong>Plan Básico:</strong> $9.990 + IVA al mes. <strong>Plan Pro:</strong> $14.990 + IVA al mes. Lo que incluye cada plan se detalla en la página de inicio.</li>
+          <li><strong>Plan Básico:</strong> $19.990 + IVA al mes. <strong>Plan Pro:</strong> $29.990 + IVA al mes. Lo que incluye cada plan se detalla en la página de inicio.</li>
           <li>El <strong>primer mes es gratis</strong>. Después, el pago es mensual y por adelantado, por transferencia u otro medio que acordemos.</li>
           <li>El sistema avisa al administrador desde 5 días antes del vencimiento.</li>
           <li>Si el pago no llega, hay <strong>5 días de gracia</strong>. Pasado ese plazo se bloquea el acceso, pero <strong>no se borra ningún dato</strong>. Al registrar el pago, el acceso vuelve de inmediato.</li>

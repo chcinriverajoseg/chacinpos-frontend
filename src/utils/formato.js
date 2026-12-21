@@ -1,3 +1,5 @@
+import { mejorPromo, textoPromo } from './promos'
+
 // Lee un número escrito como en Chile: "0,5" o "0.5" → 0.5 · "1.250" (miles) → 1250 · "1.250,5" → 1250.5
 // Para cantidades (kilos) usa { cantidad: true }: ahí "1.250" significa 1,25 kg, no mil kilos.
 export const leerNumero = (texto, { cantidad = false } = {}) => {
@@ -67,12 +69,14 @@ export const montoDescuento = (base, desc) => {
 export const textoDescuento = (desc) =>
   !desc || !(Number(desc.valor) > 0) ? '' : desc.tipo === 'porcentaje' ? `-${desc.valor}%` : `-${clp(desc.valor)}`
 
-// Totales del carro con descuentos por producto y descuento general
-export const resumenCarro = (carro, descuentoTotal) => {
+// Totales del carro con promociones automáticas, descuentos por producto y descuento general.
+// Igual que el servidor: primero la promoción, y el descuento manual sobre lo que queda.
+export const resumenCarro = (carro, descuentoTotal, promos = []) => {
   const lineas = carro.map(i => {
     const bruto = totalItem(i)
-    const descuento = montoDescuento(bruto, i.descuento)
-    return { ...i, bruto, descuento, neto: bruto - descuento }
+    const { promo, descuento: descPromo } = mejorPromo(promos, i)
+    const descuento = descPromo + montoDescuento(bruto - descPromo, i.descuento)
+    return { ...i, bruto, descuento, promo: descPromo, promoTexto: promo ? textoPromo(promo) : '', neto: bruto - descuento }
   })
   const bruto       = lineas.reduce((s, l) => s + l.bruto, 0)
   const descLineas  = lineas.reduce((s, l) => s + l.descuento, 0)

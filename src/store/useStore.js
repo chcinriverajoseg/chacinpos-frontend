@@ -1,6 +1,12 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+// Precio de un producto en una lista (si no está en la lista, el precio normal)
+const precioEnLista = (lista, productoId, precioBase) => {
+  const p = lista?.precios?.[productoId] ?? lista?.precios?.[String(productoId)]
+  return p === undefined || p === null ? precioBase : Number(p)
+}
+
 // ── Store principal: auth, carro, caja, config ────────────────────────────────
 export const useStore = create(
   persist(
@@ -9,7 +15,7 @@ export const useStore = create(
       user: null,
       token: null,
       setUser: (user, token) => set({ user, token }),
-      logout: () => set({ user: null, token: null, carro: [], descuentoTotal: null, plan: null }),
+      logout: () => set({ user: null, token: null, carro: [], descuentoTotal: null, plan: null, listaPrecio: null, cotizacionId: null }),
 
       // Plan del negocio (qué incluye y cuándo vence), lo manda el servidor
       plan: null,
@@ -18,20 +24,46 @@ export const useStore = create(
       // Carro
       carro: [],
       agregarProducto: (producto, cantidad = 1) => {
-        const { carro } = get()
+        const { carro, listaPrecio } = get()
         const existe = carro.find(i => i.id === producto.id)
         if (existe) {
           set({ carro: carro.map(i => i.id === producto.id ? { ...i, cantidad: i.cantidad + cantidad } : i) })
         } else {
-          set({ carro: [...carro, { ...producto, cantidad }] })
+          // precioBase: el precio normal; precio: el de la lista elegida (si el producto está en ella)
+          const precioBase = producto.precioBase ?? producto.precio
+          set({ carro: [...carro, { ...producto, precioBase, precio: precioEnLista(listaPrecio, producto.id, precioBase), cantidad }] })
         }
       },
+      // Lista de precios del pedido (mayorista, etc.): { id, nombre, precios: { producto_id: precio } } o null
+      listaPrecio: null,
+      setListaPrecio: (lista) => set({
+        listaPrecio: lista,
+        carro: get().carro.map(i => {
+          const precioBase = i.precioBase ?? i.precio
+          return { ...i, precioBase, precio: precioEnLista(lista, i.id, precioBase) }
+        }),
+      }),
+      // Promociones vigentes (las carga el punto de venta)
+      promos: [],
+      setPromos: (promos) => set({ promos }),
+      // Cotización que se está convirtiendo en venta
+      cotizacionId: null,
+      // Cargar un pedido completo (desde una cotización)
+      cargarPedido: ({ items, lista = null, descuentoTotal = null, cotizacionId = null }) => set({
+        listaPrecio: lista,
+        descuentoTotal,
+        cotizacionId,
+        carro: items.map(i => {
+          const precioBase = i.precioBase ?? i.precio
+          return { ...i, precioBase, precio: precioEnLista(lista, i.id, precioBase) }
+        }),
+      }),
       cambiarCantidad: (id, cantidad) => {
         if (cantidad <= 0) return get().eliminarDelCarro(id)
         set({ carro: get().carro.map(i => i.id === id ? { ...i, cantidad } : i) })
       },
       eliminarDelCarro: (id) => set({ carro: get().carro.filter(i => i.id !== id) }),
-      limpiarCarro: () => set({ carro: [], descuentoTotal: null }),
+      limpiarCarro: () => set({ carro: [], descuentoTotal: null, listaPrecio: null, cotizacionId: null }),
       // Descuentos: { tipo: 'porcentaje' | 'monto', valor } o null para quitarlo
       setDescuentoItem: (id, descuento) => set({ carro: get().carro.map(i => i.id === id ? { ...i, descuento } : i) }),
       descuentoTotal: null,

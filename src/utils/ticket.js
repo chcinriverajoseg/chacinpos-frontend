@@ -97,21 +97,63 @@ export function htmlTicket({ negocio = {}, venta = {}, items = [], pagos = [], a
 
 // Imprime en un iframe oculto: no abre ventanas nuevas ni sale de la app
 export function imprimirTicket(datos) {
+  imprimirHTML(htmlTicket(datos), { ancho: datos.ancho || anchoTicket() })
+}
+
+// Ticket de cambio: lo que se compró, SIN precios (para regalos y cambios)
+export function htmlTicketCambio({ negocio = {}, venta = {}, items = [], dias = 30, ancho = anchoTicket() }) {
+  const fecha = venta.created_at ? new Date(venta.created_at) : new Date()
+  const hasta = new Date(fecha.getTime() + dias * 86400000)
+  const filas = items.map(it => {
+    const cant = Number(it.cantidad)
+    const c = it.tipo === 'unidad' || !it.tipo ? `${cant} x ` : `${cant.toLocaleString('es-CL')}${unidad(it.tipo)} `
+    return `<div class="item">${esc(c)}${esc(it.nombre)}</div>`
+  }).join('')
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Ticket de cambio</title><style>
+  @page { size: ${ancho}mm auto; margin: 0; }
+  body { margin: 0; padding: 3mm ${ancho === 58 ? 2 : 4}mm; width: ${ancho}mm; box-sizing: border-box;
+         font-family: 'Courier New', monospace; font-size: ${ancho === 58 ? 10 : 12}px; color: #000; }
+  .c { text-align: center; } .b { font-weight: bold; } .grande { font-size: 1.3em; } .chico { font-size: .85em; }
+  .linea { border-top: 1px dashed #000; margin: 2mm 0; } .item { margin-top: 1mm; word-break: break-word; }
+  .aviso { border: 1px solid #000; padding: 1mm; margin-top: 1.5mm; font-size: .85em; }
+</style></head><body>
+  <div class="c b grande">${esc(negocio.nombre)}</div>
+  ${negocio.direccion ? `<div class="c chico">${esc(negocio.direccion)}</div>` : ''}
+  ${negocio.telefono ? `<div class="c chico">Tel: ${esc(negocio.telefono)}</div>` : ''}
+  <div class="linea"></div>
+  <div class="c b grande">TICKET DE CAMBIO</div>
+  <div class="c">Venta N° ${String(venta.folio ?? '').padStart(6, '0')}</div>
+  <div class="c chico">${fecha.toLocaleString('es-CL')}</div>
+  <div class="linea"></div>
+  ${filas}
+  <div class="linea"></div>
+  <div class="c aviso">Válido para cambio hasta el <b>${hasta.toLocaleDateString('es-CL')}</b>.<br>Presenta este ticket con el producto sin uso.</div>
+  <div style="height:6mm"></div>
+</body></html>`
+}
+export function imprimirTicketCambio(datos) {
+  imprimirHTML(htmlTicketCambio(datos), { ancho: datos.ancho || anchoTicket() })
+}
+
+// Imprime cualquier HTML en un iframe oculto.
+// ancho (mm): papel de ticket, con el alto exacto del contenido. Sin ancho: hoja normal (cotizaciones).
+export function imprimirHTML(html, { ancho = null } = {}) {
   const iframe = document.createElement('iframe')
   iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
   document.body.appendChild(iframe)
   const doc = iframe.contentWindow.document
   doc.open()
-  doc.write(htmlTicket(datos))
+  doc.write(html)
   doc.close()
   const lanzar = () => {
     try {
-      // Alto exacto del ticket: así "Guardar como PDF" no usa hoja carta
-      const alto = Math.ceil(doc.body.scrollHeight * 25.4 / 96) + 2   // px → mm
-      const ancho = datos.ancho || anchoTicket()
-      const estilo = doc.createElement('style')
-      estilo.textContent = `@page { size: ${ancho}mm ${alto}mm; margin: 0; }`
-      doc.head.appendChild(estilo)
+      if (ancho) {
+        // Alto exacto del ticket: así "Guardar como PDF" no usa hoja carta
+        const alto = Math.ceil(doc.body.scrollHeight * 25.4 / 96) + 2   // px → mm
+        const estilo = doc.createElement('style')
+        estilo.textContent = `@page { size: ${ancho}mm ${alto}mm; margin: 0; }`
+        doc.head.appendChild(estilo)
+      }
       iframe.contentWindow.focus()
       iframe.contentWindow.print()
     } finally {

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Plus, Edit2, Trash2, MapPin, Users, TrendingUp, Building2 } from 'lucide-react'
 import api from '../../api/axios'
 import { clp } from '../../utils/formato'
+import { usePlan, avisoPro } from '../../utils/plan'
 
 const FORM_VACIO = { nombre: '', direccion: '', telefono: '', ciudad: '' }
 
@@ -33,7 +34,12 @@ export default function Sucursales() {
     }
   }
 
-  const abrirNuevo  = () => { setForm(FORM_VACIO); setEditId(null); setModal(true) }
+  const conVarias = usePlan().incluye('sucursales')
+  const abrirNuevo  = () => {
+    // Plan Básico: un solo local
+    if (!conVarias && sucursales.filter(s => s.activa !== false).length >= 1) return avisoPro('Tener más de una sucursal')
+    setForm(FORM_VACIO); setEditId(null); setModal(true)
+  }
   const abrirEditar = (s) => { setForm(s); setEditId(s.id); setModal(true) }
   const cerrar      = () => { setModal(false); setEditId(null) }
 
@@ -219,4 +225,4 @@ export default function Sucursales() {
       )}
     </div>
   )
-}
+}
