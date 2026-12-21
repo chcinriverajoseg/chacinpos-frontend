@@ -257,6 +257,11 @@ export default function Reportes() {
   const promedio      = transacciones ? totalVentas / transacciones : 0
   const anuladas      = reporte?.anuladas || { cantidad: 0, total: 0 }
   const devoluciones  = reporte?.devoluciones || { cantidad: 0, total: 0 }
+  // Las devoluciones del período se restan: así los totales muestran lo que de verdad quedó
+  const devTotal      = Number(devoluciones.total || 0)
+  const devMedio      = devoluciones.por_medio || {}
+  const devIva        = Math.round(devTotal * 19 / 119)
+  const ventasNetas   = totalVentas - devTotal
   const titulo = unSoloDia
     ? (rango.desde === fechaChile() ? 'Reportes de hoy' : `Reportes del ${fechaLarga(rango.desde)}`)
     : `Reportes del ${fechaLarga(rango.desde)} al ${fechaLarga(rango.hasta)}`
@@ -341,9 +346,10 @@ export default function Reportes() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label:'Total ventas',   value: clp(totalVentas),  icon: TrendingUp, color:'text-green-600',  bg:'bg-green-50', delta: cambios?.total },
-          { label:'Neto (sin IVA)', value: clp(totalNeto),    icon: BarChart2,  color:'text-blue-600',   bg:'bg-blue-50'   },
-          { label:'IVA 19%',        value: clp(totalIva),     icon: FileText,   color:'text-purple-600', bg:'bg-purple-50' },
+          { label: devTotal > 0 ? 'Ventas netas' : 'Total ventas', value: clp(ventasNetas), icon: TrendingUp, color:'text-green-600', bg:'bg-green-50', delta: cambios?.total,
+            sub: devTotal > 0 ? `Vendido ${clp(totalVentas)} · devuelto ${clp(devTotal)}` : '' },
+          { label:'Neto (sin IVA)', value: clp(totalNeto - (devTotal - devIva)), icon: BarChart2, color:'text-blue-600', bg:'bg-blue-50' },
+          { label:'IVA 19%',        value: clp(totalIva - devIva), icon: FileText,   color:'text-purple-600', bg:'bg-purple-50' },
           { label:'Transacciones',  value: transacciones,     icon: TrendingUp, color:'text-green-600',  bg:'bg-green-50',
             sub: transacciones ? `Promedio ${clp(promedio)} por venta` : '' },
         ].map(s => (
@@ -364,13 +370,15 @@ export default function Reportes() {
             <div key={m} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
               <p className="text-xs text-gray-400">{m === 'transferencia' ? 'Transferencia' : NOMBRE_MEDIO[m]}</p>
               <p className="text-lg font-semibold text-gray-800 mt-0.5">
-                {clp(porMedio[m] || 0)}<Delta valor={cambios?.[m]}/>
+                {clp(Number(porMedio[m] || 0) - Number(devMedio[m] || 0))}<Delta valor={cambios?.[m]}/>
               </p>
+              {Number(devMedio[m]) > 0 && <p className="text-xs text-red-600">−{clp(devMedio[m])} devuelto</p>}
             </div>
           ))}
           {mostrarFiado && <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <p className="text-xs text-gray-400">Fiado</p>
-            <p className="text-lg font-semibold text-amber-700 mt-0.5">{clp(porMedio.fiado || 0)}</p>
+            <p className="text-lg font-semibold text-amber-700 mt-0.5">{clp(Number(porMedio.fiado || 0) - Number(devMedio.fiado || 0))}</p>
+            {Number(devMedio.fiado) > 0 && <p className="text-xs text-red-600">−{clp(devMedio.fiado)} devuelto</p>}
             {Number(reporte?.abonos?.total) > 0 && <p className="text-xs text-green-700">Abonos recibidos {clp(reporte.abonos.total)}</p>}
           </div>}
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
