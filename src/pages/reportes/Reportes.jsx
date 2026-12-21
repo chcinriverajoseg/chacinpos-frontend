@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { BarChart2, TrendingUp, TrendingDown, FileText, RefreshCw, Sparkles, Ban, X, Printer, Download, Calendar, Users } from 'lucide-react'
+import { BarChart2, TrendingUp, TrendingDown, FileText, RefreshCw, Sparkles, Ban, X, Printer, Download, Calendar, Users, RotateCcw } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { getConfiguracion } from '../../api/config'
 import { imprimirTicket } from '../../utils/ticket'
@@ -7,6 +7,7 @@ import { exportarReporteExcel } from '../../utils/excel'
 import api from '../../api/axios'
 import { clp, fechaHora } from '../../utils/formato'
 import { usePlan, avisoPro } from '../../utils/plan'
+import ModalDevolucion from './ModalDevolucion'
 
 const NOMBRE_MEDIO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transf.', fiado: 'Fiado' }
 const MEDIO_VENTA  = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', mixto: 'Mixto', fiado: 'Fiado' }
@@ -64,6 +65,7 @@ export default function Reportes() {
   const [cambios, setCambios]           = useState(null)    // qué cambió desde la actualización anterior
   const [aviso, setAviso]               = useState('')
   const [anulando, setAnulando]         = useState(null)    // venta que se está por anular
+  const [devolviendo, setDevolviendo]   = useState(null)    // venta de la que se registra una devolución
   const [motivo, setMotivo]             = useState('')
   const [errorAnular, setErrorAnular]   = useState('')
   const [enviando, setEnviando]         = useState(false)
@@ -237,6 +239,7 @@ export default function Reportes() {
   const descuentos    = parseFloat(resumen?.descuentos || 0)
   const promedio      = transacciones ? totalVentas / transacciones : 0
   const anuladas      = reporte?.anuladas || { cantidad: 0, total: 0 }
+  const devoluciones  = reporte?.devoluciones || { cantidad: 0, total: 0 }
   const titulo = unSoloDia
     ? (rango.desde === fechaChile() ? 'Reportes de hoy' : `Reportes del ${fechaLarga(rango.desde)}`)
     : `Reportes del ${fechaLarga(rango.desde)} al ${fechaLarga(rango.hasta)}`
@@ -339,7 +342,7 @@ export default function Reportes() {
       </div>
 
       {porMedio && (
-        <div className={`grid grid-cols-2 ${mostrarFiado ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-4`}>
+        <div className={`grid grid-cols-2 ${mostrarFiado ? 'lg:grid-cols-7' : 'lg:grid-cols-6'} gap-4`}>
           {['efectivo', 'tarjeta', 'transferencia'].map(m => (
             <div key={m} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
               <p className="text-xs text-gray-400">{m === 'transferencia' ? 'Transferencia' : NOMBRE_MEDIO[m]}</p>
@@ -360,6 +363,10 @@ export default function Reportes() {
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <p className="text-xs text-gray-400">Ventas anuladas</p>
             <p className="text-lg font-semibold text-red-600 mt-0.5">{anuladas.cantidad} · {clp(anuladas.total)}</p>
+          </div>
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+            <p className="text-xs text-gray-400">Devoluciones</p>
+            <p className="text-lg font-semibold text-red-600 mt-0.5">{devoluciones.cantidad} · {clp(devoluciones.total)}</p>
           </div>
         </div>
       )}
@@ -418,6 +425,11 @@ export default function Reportes() {
                           {v.motivo_anulacion ? ` · "${v.motivo_anulacion}"` : ''}
                         </p>
                       )}
+                      {Number(v.devuelto) > 0 && (
+                        <p className="text-xs text-red-600 mt-1">
+                          {Number(v.devuelto) >= Number(v.total) ? 'Devuelta completa' : 'Devolución parcial'}: −{clp(v.devuelto)}
+                        </p>
+                      )}
                       {Number(v.descuento) > 0 && (
                         <p className="text-xs text-amber-700 mt-1">
                           Descuento -{clp(v.descuento)}{v.subtotal ? ` (de ${clp(v.subtotal)})` : ''}
@@ -440,7 +452,13 @@ export default function Reportes() {
                           className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800 hover:underline">
                           <Printer size={12}/> Imprimir
                         </button>
-                        {!v.anulada && (
+                        {!v.anulada && Number(v.devuelto || 0) < Number(v.total) && (
+                          <button onClick={() => setDevolviendo(v)}
+                            className="inline-flex items-center gap-1 text-xs text-gray-600 hover:text-gray-900 hover:underline">
+                            <RotateCcw size={12}/> Devolver
+                          </button>
+                        )}
+                        {!v.anulada && !(Number(v.devuelto) > 0) && (
                           <button onClick={() => abrirAnular(v)}
                             className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-700 hover:underline">
                             <Ban size={12}/> Anular
@@ -529,6 +547,11 @@ export default function Reportes() {
           </div>
         </div>
       </div>
+
+      {devolviendo && (
+        <ModalDevolucion venta={devolviendo} onClose={() => setDevolviendo(null)}
+          onHecho={(msg) => { setDevolviendo(null); mostrarAviso(msg, 6000); cargarDatos() }}/>
+      )}
 
       {anulando && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">

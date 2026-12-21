@@ -179,6 +179,7 @@ export default function Caja() {
   const porMedio         = resumen?.por_medio || { efectivo: 0, tarjeta: 0, transferencia: 0 }
   const ingresos         = resumen?.ingresos || 0
   const retiros          = resumen?.retiros || 0
+  const devEfectivo      = resumen?.devoluciones?.efectivo || 0
 
   const handleAbrirCaja = async () => {
     if (fondoTotal <= 0) return alert('Ingresa el fondo inicial')
@@ -258,6 +259,9 @@ export default function Caja() {
             )}
             {Number(arqueo.retiros) > 0 && (
               <div className="flex justify-between"><span className="text-gray-600">Retiros de efectivo</span><span className="font-medium text-red-600">-{clp(arqueo.retiros)}</span></div>
+            )}
+            {Number(arqueo.devoluciones?.efectivo) > 0 && (
+              <div className="flex justify-between"><span className="text-gray-600">Devoluciones en efectivo</span><span className="font-medium text-red-600">-{clp(arqueo.devoluciones.efectivo)}</span></div>
             )}
             <div className="flex justify-between border-t border-gray-200 pt-2"><span className="text-gray-600">Efectivo esperado en caja</span><span className="font-medium">{clp(arqueo.total_esperado)}</span></div>
             <div className="flex justify-between"><span className="text-gray-600">Contado real</span><span className="font-medium">{clp(arqueo.turno.total_real)}</span></div>
@@ -344,7 +348,8 @@ export default function Caja() {
             sub: `Fondo + ${clp(porMedio.efectivo)} en efectivo`
               + (resumen?.redondeo ? ` ${resumen.redondeo > 0 ? '+' : '−'} ${clp(Math.abs(resumen.redondeo))} redondeo` : '')
               + (ingresos ? ` + ${clp(ingresos)} ingresos` : '')
-              + (retiros ? ` − ${clp(retiros)} retiros` : '') },
+              + (retiros ? ` − ${clp(retiros)} retiros` : '')
+              + (devEfectivo ? ` − ${clp(devEfectivo)} devoluciones` : '') },
           { label:'Tarjeta / Transf.',  value: clp(porMedio.tarjeta + porMedio.transferencia), color:'text-blue-600',
             sub: `${clp(porMedio.tarjeta)} tarjeta · ${clp(porMedio.transferencia)} transf.`
               + (porMedio.fiado ? ` · ${clp(porMedio.fiado)} fiado` : '') },

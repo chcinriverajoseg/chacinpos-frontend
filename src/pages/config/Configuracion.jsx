@@ -11,6 +11,7 @@ const FORM_VACIO = {
   rut: '',
   giro: '',
   direccion: '',
+  comuna: '',
   telefono: '',
   email: '',
   mensaje_boleta: '¡Gracias por su compra!',
@@ -156,12 +157,21 @@ export default function Configuracion() {
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">Dirección</label>
-          <input type="text" value={form.direccion || ''} onChange={cambiar('direccion')}
-            disabled={!esAdmin}
-            className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200 disabled:bg-gray-50"
-            placeholder="Av. Principal 1234, Concón"/>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium text-gray-500 mb-1">Dirección</label>
+            <input type="text" value={form.direccion || ''} onChange={cambiar('direccion')}
+              disabled={!esAdmin}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200 disabled:bg-gray-50"
+              placeholder="Av. Principal 1234"/>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-500 mb-1">Comuna</label>
+            <input type="text" value={form.comuna || ''} onChange={cambiar('comuna')}
+              disabled={!esAdmin}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200 disabled:bg-gray-50"
+              placeholder="Concón"/>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4">

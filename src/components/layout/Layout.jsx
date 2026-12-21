@@ -25,7 +25,7 @@ const NAV = [
   { to: '/config',     icon: Settings,        label: 'Configuración' },
   { to: '/compras', icon: ShoppingBag, label: 'Compras' },
   { to: '/alertas', icon: Bell, label: 'Alertas' },
-  { to: '/dte', icon: FileText, label: 'DTE / SII' },
+  { to: '/dte', icon: FileText, label: 'Documentos' },
   { to: '/sucursales', icon: Building2, label: 'Sucursales' },
   { to: '/usuarios',   icon: UserCog,   label: 'Usuarios' },
   { to: '/ayuda',      icon: HelpCircle, label: 'Ayuda' },

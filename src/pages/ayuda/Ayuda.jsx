@@ -19,7 +19,11 @@ const SECCIONES = [
       { p: '¿Cómo aplico un descuento?',
         r: 'En el pedido, usa el ícono de etiqueta en cada producto o "Agregar descuento general". El cajero tiene un descuento máximo que define el administrador en Configuración; el administrador no tiene tope.' },
       { p: '¿Cómo anulo una venta?',
-        r: 'En Reportes, busca la venta en el historial y presiona Anular. Debes escribir el motivo. El stock vuelve al inventario y la venta queda marcada como anulada.', admin: true },
+        r: 'En Reportes, busca la venta en el historial y presiona Anular. Debes escribir el motivo. El stock vuelve al inventario y la venta queda marcada como anulada. Solo se pueden anular ventas de un turno que sigue abierto; para las demás, usa Devolver.', admin: true },
+      { p: 'Un cliente devolvió un producto, ¿qué hago?',
+        r: 'En Reportes, busca la venta y presiona Devolver. Elige qué productos y cuánto devuelve (puede ser una parte), cómo le devuelves el dinero y el motivo. El stock vuelve al inventario (puedes desmarcarlo si el producto viene dañado) y se genera una nota de crédito. Si devuelves en efectivo, sale de tu caja y se descuenta en el cierre.', admin: true },
+      { p: '¿Dónde veo mis boletas, facturas y notas de crédito?',
+        r: 'En el menú Documentos. Puedes filtrar por tipo y fecha, y buscar por número, folio de venta, cliente o RUT. Por ahora son comprobantes internos: cuando se conecte la boleta electrónica, se enviarán al SII.', admin: true },
       { p: '¿Cómo vuelvo a imprimir un ticket?',
         r: 'En Reportes, busca la venta en el historial y usa el botón de imprimir. El ticket sale marcado como COPIA.' },
       { p: 'El ticket sale muy ancho o muy angosto',
@@ -77,6 +81,8 @@ const SECCIONES = [
   {
     id: 'cuenta', titulo: 'Cuenta y usuarios', icono: Settings,
     preguntas: [
+      { p: '¿Qué datos necesito para hacer una factura?',
+        r: 'El RUT, la razón social, el giro, la dirección y la comuna del cliente. Guárdalos en Clientes para no escribirlos cada vez.' },
       { p: '¿Cómo creo un usuario para mi cajero?',
         r: 'En Usuarios presiona Nuevo usuario y elige el rol. El cajero solo ve Punto de venta, Caja y Clientes; bodega solo ve Inventario, Compras y Alertas.', admin: true },
       { p: '¿Cómo cambio mi contraseña?',

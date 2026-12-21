@@ -6,7 +6,7 @@ import { clp } from '../../utils/formato'
 import api from '../../api/axios'
 import { usePlan } from '../../utils/plan'
 
-const FORM_VACIO = { nombre:'', rut:'', email:'', telefono:'', direccion:'', giro:'', limite_credito: 0 }
+const FORM_VACIO = { nombre:'', rut:'', email:'', telefono:'', direccion:'', comuna:'', giro:'', limite_credito: 0 }
 
 export default function Clientes() {
   // Plan Básico: sin fiado (se siguen viendo las deudas antiguas para registrar abonos)
@@ -263,10 +263,15 @@ export default function Clientes() {
                 <input value={form.email} onChange={e => setForm(f=>({...f,email:e.target.value}))}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200" placeholder="correo@ejemplo.cl"/>
               </div>
-              <div className="col-span-2">
+              <div>
                 <label className="block text-xs font-medium text-gray-500 mb-1">Dirección</label>
-                <input value={form.direccion} onChange={e => setForm(f=>({...f,direccion:e.target.value}))}
+                <input value={form.direccion || ''} onChange={e => setForm(f=>({...f,direccion:e.target.value}))}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200" placeholder="Av. Principal 1234"/>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-500 mb-1">Comuna</label>
+                <input value={form.comuna || ''} onChange={e => setForm(f=>({...f,comuna:e.target.value}))}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-200" placeholder="Concón"/>
               </div>
               <div className="col-span-2">
                 <label className="block text-xs font-medium text-gray-500 mb-1">Giro</label>
